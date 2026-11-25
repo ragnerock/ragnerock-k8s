@@ -517,6 +517,8 @@ model:
   geminiThinkingBudgetHigh: 24576
   # -- Route OpenAI calls through the Responses API (enables encrypted reasoning items)
   openaiUseResponsesApi: false
+  # -- Route Azure OpenAI agent calls through the Responses API (enables reasoning effort on Azure)
+  azureOpenaiUseResponsesApi: false
 
 api:
   replicaCount: 1

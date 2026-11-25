@@ -557,6 +557,7 @@ Ragnerock research intelligence platform
 | model.anthropicThinkingBudgetHigh | int | `16384` | Anthropic thinking token budget for the HIGH effort tier |
 | model.anthropicThinkingBudgetLow | int | `4096` | Anthropic thinking token budget for the LOW effort tier |
 | model.anthropicThinkingBudgetMedium | int | `8192` | Anthropic thinking token budget for the MEDIUM effort tier |
+| model.azureOpenaiUseResponsesApi | bool | `false` | Route Azure OpenAI agent calls through the Responses API (enables reasoning effort on Azure) |
 | model.embeddingDocumentTestBatchSize | int | `32` | Inputs sent to the embedding provider per request when testing embedding settings against a document |
 | model.embeddingDocumentTestBatchTimeoutSeconds | int | `60` | Longest one provider request of an embedding document test may take, in seconds. A slower request becomes a finding instead of holding the run until the overall limit |
 | model.embeddingDocumentTestHeartbeatSeconds | int | `10` | Seconds between progress events while an embedding document test waits on a provider request, so a slow request does not look like a dead connection |

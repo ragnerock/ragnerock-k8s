@@ -2,34 +2,34 @@ apiVersion: vendir.k14s.io/v1alpha1
 directories:
 - contents:
   - git:
-      commitTitle: 'MAINT: Bump Helm chart version (#552)'
-      sha: c867a73d5c731d066091f012b0b5a2a8a684b230
+      commitTitle: 'ENH: Azure OpenAI responses API support (#560)...'
+      sha: 4d150b9937f9fcb596d5bd0282632611b0bb6d1f
       tags:
-      - v2026.11.18-1-gc867a73d
+      - v2026.11.24
     path: .
   path: charts
 - contents:
   - git:
-      commitTitle: 'MAINT: Bump Helm chart version (#552)'
-      sha: c867a73d5c731d066091f012b0b5a2a8a684b230
+      commitTitle: 'ENH: Azure OpenAI responses API support (#560)...'
+      sha: 4d150b9937f9fcb596d5bd0282632611b0bb6d1f
       tags:
-      - v2026.11.18-1-gc867a73d
+      - v2026.11.24
     path: .
   path: scripts
 - contents:
   - git:
-      commitTitle: 'MAINT: Bump Helm chart version (#552)'
-      sha: c867a73d5c731d066091f012b0b5a2a8a684b230
+      commitTitle: 'ENH: Azure OpenAI responses API support (#560)...'
+      sha: 4d150b9937f9fcb596d5bd0282632611b0bb6d1f
       tags:
-      - v2026.11.18-1-gc867a73d
+      - v2026.11.24
     path: .
   path: .github/workflows
 - contents:
   - git:
-      commitTitle: 'MAINT: Bump Helm chart version (#552)'
-      sha: c867a73d5c731d066091f012b0b5a2a8a684b230
+      commitTitle: 'ENH: Azure OpenAI responses API support (#560)...'
+      sha: 4d150b9937f9fcb596d5bd0282632611b0bb6d1f
       tags:
-      - v2026.11.18-1-gc867a73d
+      - v2026.11.24
     path: .
   path: .vendir-staging/root
 kind: LockConfig

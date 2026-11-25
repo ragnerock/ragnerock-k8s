@@ -1121,6 +1121,7 @@ data:
   GEMINI_THINKING_BUDGET_MEDIUM: "{{ include "ragnerock.number" .Values.model.geminiThinkingBudgetMedium }}"
   GEMINI_THINKING_BUDGET_HIGH: "{{ include "ragnerock.number" .Values.model.geminiThinkingBudgetHigh }}"
   OPENAI_USE_RESPONSES_API: "{{ .Values.model.openaiUseResponsesApi }}"
+  AZURE_OPENAI_USE_RESPONSES_API: "{{ .Values.model.azureOpenaiUseResponsesApi }}"
 ---
 # Queue names, read by the services that publish. How a service publishes is
 # in `-queue-postgres` or `-queue-relay`, exactly one of which it mounts.
