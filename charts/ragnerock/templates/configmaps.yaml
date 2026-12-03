@@ -38,6 +38,25 @@ data:
   # debug runs. Renders empty when unset; the settings-side validator reads ""
   # as None.
   TASK_TURN_TOKEN_BUDGET: "{{ if .Values.loop.taskTurnTokenBudget }}{{ include "ragnerock.number" .Values.loop.taskTurnTokenBudget }}{{ end }}"
+  # The scheduled export exports windows that ended this long ago, and a
+  # support bundle's range must end this long ago, so the audit-service and
+  # the API read one value.
+  AUDIT_EXPORT_WATERMARK_MINUTES: "{{ include "ragnerock.number" .Values.auditService.export.watermarkMinutes }}"
+  # Support bundles (audit-support-bundles.md §9): the API creates and serves
+  # them, the audit-service builds them, and both read these.
+  AUDIT_BUNDLE_MAX_RANGE_DAYS: "{{ include "ragnerock.number" .Values.audit.bundles.maxRangeDays }}"
+  AUDIT_BUNDLE_MAX_BYTES: "{{ include "ragnerock.number" .Values.audit.bundles.maxBytes }}"
+  AUDIT_BUNDLE_MAX_TRACES: "{{ include "ragnerock.number" .Values.audit.bundles.maxTraces }}"
+  AUDIT_BUNDLE_PART_MAX_BYTES: "{{ include "ragnerock.number" .Values.audit.bundles.partMaxBytes }}"
+  AUDIT_BUNDLE_STEP_SECONDS: "{{ include "ragnerock.number" .Values.audit.bundles.stepSeconds }}"
+  AUDIT_BUNDLE_TRACE_CONCURRENCY: "{{ include "ragnerock.number" .Values.audit.bundles.traceConcurrency }}"
+  AUDIT_BUNDLE_MAX_ATTEMPTS: "{{ include "ragnerock.number" .Values.audit.bundles.maxAttempts }}"
+  AUDIT_BUNDLE_RUNNING_LEASE_MINUTES: "{{ include "ragnerock.number" .Values.audit.bundles.runningLeaseMinutes }}"
+  AUDIT_BUNDLE_RETENTION_DAYS: "{{ include "ragnerock.number" .Values.audit.bundles.retentionDays }}"
+  AUDIT_BUNDLE_LIST_DAYS: "{{ include "ragnerock.number" .Values.audit.bundles.listDays }}"
+  AUDIT_BUNDLE_STEP_URL: http://{{ include "ragnerock.fullname" . }}-audit-service:{{ include "ragnerock.number" .Values.auditService.service.port }}/audit/bundle-step
+  AUDIT_BUNDLE_STEP_AUDIENCE: http://{{ include "ragnerock.fullname" . }}-audit-service:{{ include "ragnerock.number" .Values.auditService.service.port }}
+  AUDIT_BUNDLE_QUEUE_NAME: "{{ .Values.queue.auditBundleQueueName }}"
   MAX_CONCURRENT_ANNOTATION_TARGETS: "{{ include "ragnerock.number" .Values.model.maxConcurrentAnnotationTargets }}"
   # Both the clients' chunk size and the ceiling db-service enforces on every
   # '*-by-ids' route, so the two cannot disagree -- which is why it lives HERE,
@@ -48,6 +67,8 @@ data:
   DB_IDS_PER_REQUEST: "{{ include "ragnerock.number" .Values.limits.dbIdsPerRequest }}"
   ANNOTATION_WRITE_BATCH_MAX_BYTES: "{{ include "ragnerock.number" .Values.limits.annotationWriteBatchMaxBytes }}"
   ANNOTATION_WRITE_BATCH_MAX_ITEMS: "{{ include "ragnerock.number" .Values.limits.annotationWriteBatchMaxItems }}"
+  DB_WRITE_BATCH_MAX_BYTES: "{{ include "ragnerock.number" .Values.limits.dbWriteBatchMaxBytes }}"
+  DB_WRITE_BATCH_MAX_ITEMS: "{{ include "ragnerock.number" .Values.limits.dbWriteBatchMaxItems }}"
   AGENT_MAX_REQUIRED_FUNCTIONS: "{{ include "ragnerock.number" .Values.limits.requiredFunctionsPerNode }}"
   # Postgres failover resilience, read by core.db.failover in every service
   # that opens an engine.
@@ -75,6 +96,7 @@ data:
   TABLE_FACTS_SUBTASK_PAGES: "{{ include "ragnerock.number" .Values.memory.tableFactsSubtaskPages }}"
   TABLE_FACTS_PAGE_FRACTION: "{{ include "ragnerock.number" .Values.memory.tableFactsPageFraction }}"
   MESSAGE_BOARD_ENABLED: "{{ .Values.messageBoard.enabled }}"
+  MEMORY_WIKI_ENABLED: "{{ .Values.memoryWiki.enabled }}"
   MESSAGE_BOARD_MAX_BODY_CHARS: "{{ include "ragnerock.number" .Values.messageBoard.maxBodyChars }}"
   MESSAGE_BOARD_INBOX_MAX_ENTRIES: "{{ include "ragnerock.number" .Values.messageBoard.inboxMaxEntries }}"
   MESSAGE_BOARD_MAX_HANDLES: "{{ include "ragnerock.number" .Values.messageBoard.maxHandles }}"
@@ -97,9 +119,12 @@ data:
   # parity as it does in Terraform.
   TOOLS_ENABLED: "{{ .Values.projectTools.enabled }}"
   TOOL_PRIVATE_EGRESS_ALLOWLIST: "{{ .Values.projectTools.privateEgressAllowlist }}"
-  TOOL_MAX_USER_TOOLS_PER_PROJECT: "{{ include "ragnerock.number" .Values.projectTools.maxUserToolsPerProject }}"
-  TOOL_MAX_PER_TASK: "{{ include "ragnerock.number" .Values.projectTools.maxPerTask }}"
-  TOOL_MAX_FUNCTIONS_PER_TASK: "{{ include "ragnerock.number" .Values.projectTools.maxFunctionsPerTask }}"
+  TOOL_EAGER_LOAD_MAX_FUNCTIONS: "{{ include "ragnerock.number" .Values.projectTools.eagerLoadMaxFunctions }}"
+  TOOL_TASK_EAGER_LOAD_MAX_FUNCTIONS: "{{ include "ragnerock.number" .Values.projectTools.taskEagerLoadMaxFunctions }}"
+  TOOL_MAX_LOADED_FUNCTIONS: "{{ include "ragnerock.number" .Values.projectTools.maxLoadedFunctions }}"
+  TOOL_LOAD_MAX_CALLS: "{{ include "ragnerock.number" .Values.projectTools.loadMaxCalls }}"
+  TOOL_CATALOG_MAX_CHARS: "{{ include "ragnerock.number" .Values.projectTools.catalogMaxChars }}"
+  TOOL_CATALOG_ENTRY_MAX_CHARS: "{{ include "ragnerock.number" .Values.projectTools.catalogEntryMaxChars }}"
   TOOL_REST_MAX_ROUTES: "{{ include "ragnerock.number" .Values.projectTools.restMaxRoutes }}"
   TOOL_MCP_MAX_FUNCTIONS: "{{ include "ragnerock.number" .Values.projectTools.mcpMaxFunctions }}"
   TOOL_MAX_HEADERS: "{{ include "ragnerock.number" .Values.projectTools.maxHeaders }}"
@@ -118,6 +143,7 @@ data:
   TOOL_ANNOTATION_QUEUE_WAIT_SECONDS: "{{ include "ragnerock.number" .Values.projectTools.annotationQueueWaitSeconds }}"
   TOOL_CONNECT_TIMEOUT_SECONDS: "{{ include "ragnerock.number" .Values.projectTools.connectTimeoutSeconds }}"
   TOOL_DISCOVERY_TIMEOUT_SECONDS: "{{ include "ragnerock.number" .Values.projectTools.discoveryTimeoutSeconds }}"
+  TOOL_DISCOVERY_MAX_BYTES: "{{ include "ragnerock.number" .Values.projectTools.discoveryMaxBytes }}"
   TOOL_RESPONSE_MAX_BYTES: "{{ include "ragnerock.number" .Values.projectTools.responseMaxBytes }}"
   TOOL_OAUTH_ENABLED: "{{ .Values.projectTools.oauthEnabled }}"
   TOOL_OAUTH_TOKEN_REQUEST_TIMEOUT_SECONDS: "{{ include "ragnerock.number" .Values.projectTools.oauthTokenRequestTimeoutSeconds }}"
@@ -391,6 +417,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: {{ include "ragnerock.fullname" . }}-api
+  {{- include "ragnerock.validatePlatformMcp" . }}
   labels:
     {{- include "ragnerock.labels" . | nindent 4 }}
 data:
@@ -410,6 +437,7 @@ data:
   SEARCH_QUERY_MAX_CHARS: "{{ include "ragnerock.number" .Values.api.searchQueryMaxChars }}"
   DOCUMENT_DOWNLOAD_SPOOL_MAX_BYTES: "{{ include "ragnerock.number" .Values.api.documentDownloadSpoolMaxBytes }}"
   DOCUMENT_DOWNLOAD_CHUNK_BYTES: "{{ include "ragnerock.number" .Values.api.documentDownloadChunkBytes }}"
+  AUDIT_BUNDLE_DOWNLOAD_LINK_SECONDS: "{{ include "ragnerock.number" .Values.api.auditBundleDownloadLinkSeconds }}"
   # Workflow change requests: proposal generation.
   CHANGE_REQUEST_PROMPT_MAX_SIGNALS: "{{ include "ragnerock.number" .Values.changeRequests.promptMaxSignals }}"
   CHANGE_REQUEST_PROMPT_EXAMPLE_DOCUMENTS: "{{ include "ragnerock.number" .Values.changeRequests.promptExampleDocuments }}"
@@ -435,6 +463,7 @@ data:
   PAGE_PREVIEW_CACHE_SECONDS: "{{ include "ragnerock.number" .Values.api.pagePreviewCacheSeconds }}"
   CELL_SOURCE_PASSAGE_MAX_CHARS: "{{ include "ragnerock.number" .Values.api.cellSourcePassageMaxChars }}"
   CELL_SOURCE_RESOLVE_MAX_ANCHORS: "{{ include "ragnerock.number" .Values.api.cellSourceResolveMaxAnchors }}"
+  CODE_REVIEW_SAVE_TIMEOUT_SECONDS: "{{ include "ragnerock.number" .Values.api.codeReviewSaveTimeoutSeconds }}"
   # Static parsing only, but a schema import parses arbitrary pasted Python,
   # so the paste size is bounded (the rate is, in the rate-limits ConfigMap).
   PYDANTIC_SCHEMA_IMPORT_MAX_CHARS: "{{ include "ragnerock.number" .Values.api.pydanticSchemaImportMaxChars }}"
@@ -508,12 +537,43 @@ data:
   PLATFORM_MCP_MAX_STREAMS: "{{ include "ragnerock.number" .Values.platformMcp.maxStreams }}"
   PLATFORM_MCP_MAX_BODY_BYTES: "{{ include "ragnerock.number" .Values.platformMcp.maxBodyBytes }}"
   PLATFORM_MCP_RESULT_MAX_BYTES: "{{ include "ragnerock.number" .Values.platformMcp.resultMaxBytes }}"
+  PLATFORM_MCP_VIEW_META_MAX_BYTES: "{{ include "ragnerock.number" .Values.platformMcp.viewMetaMaxBytes }}"
+  PLATFORM_MCP_APP_RESULT_MAX_BYTES: "{{ include "ragnerock.number" .Values.platformMcp.appResultMaxBytes }}"
+  PLATFORM_MCP_APPS_BUNDLE_PATH: {{ .Values.platformMcp.appsBundlePath | quote }}
   PLATFORM_MCP_RATE_LIMIT_PER_MINUTE: "{{ include "ragnerock.number" .Values.platformMcp.rateLimitPerMinute }}"
+  PLATFORM_MCP_VIEW_RATE_LIMIT_PER_MINUTE: "{{ include "ragnerock.number" .Values.platformMcp.viewRateLimitPerMinute }}"
   PLATFORM_MCP_MANIFEST_RATE_LIMIT_PER_MINUTE: "{{ include "ragnerock.number" .Values.platformMcp.manifestRateLimitPerMinute }}"
   PLATFORM_MCP_LIST_MAX_ITEMS: "{{ include "ragnerock.number" .Values.platformMcp.listMaxItems }}"
   PLATFORM_MCP_QUERY_MAX_ROWS: "{{ include "ragnerock.number" .Values.platformMcp.queryMaxRows }}"
+  PLATFORM_MCP_VIEW_QUERY_MAX_ROWS: "{{ include "ragnerock.number" .Values.platformMcp.viewQueryMaxRows }}"
+  PLATFORM_MCP_NOTEBOOKS_PER_HOUR: "{{ include "ragnerock.number" .Values.platformMcp.notebooksPerHour }}"
+  PLATFORM_MCP_GRAPH_MAX_NODES: "{{ include "ragnerock.number" .Values.platformMcp.graphMaxNodes }}"
+  PLATFORM_MCP_GRAPH_CACHE_SECONDS: "{{ include "ragnerock.number" .Values.platformMcp.graphCacheSeconds }}"
   PLATFORM_MCP_READ_MAX_PAGES: "{{ include "ragnerock.number" .Values.platformMcp.readMaxPages }}"
   PLATFORM_MCP_MAX_RUNS_PER_CALL: "{{ include "ragnerock.number" .Values.platformMcp.maxRunsPerCall }}"
+  PLATFORM_MCP_CODE_MAX_IMAGES: "{{ include "ragnerock.number" .Values.platformMcp.codeMaxImages }}"
+  PLATFORM_MCP_CODE_IMAGE_MAX_PX: "{{ include "ragnerock.number" .Values.platformMcp.codeImageMaxPx }}"
+  PLATFORM_MCP_BRIEFING_CACHE_SECONDS: "{{ include "ragnerock.number" .Values.platformMcp.briefingCacheSeconds }}"
+  PLATFORM_MCP_LIST_TTL_SECONDS: "{{ include "ragnerock.number" .Values.platformMcp.listTtlSeconds }}"
+  PLATFORM_MCP_REQUEST_STATE_TTL_SECONDS: "{{ include "ragnerock.number" .Values.platformMcp.requestStateTtlSeconds }}"
+  PLATFORM_MCP_PERSON_TOKEN_TTL_SECONDS: "{{ include "ragnerock.number" .Values.platformMcp.personTokenTtlSeconds }}"
+  MCP_UPLOAD_MAX_BYTES: "{{ include "ragnerock.number" .Values.mcpUploads.maxBytes }}"
+  MCP_UPLOAD_TTL_SECONDS: "{{ include "ragnerock.number" .Values.mcpUploads.ttlSeconds }}"
+  MCP_UPLOAD_PENDING_MAX: "{{ include "ragnerock.number" .Values.mcpUploads.pendingMax }}"
+  PLATFORM_MCP_UPLOAD_TEXT_MAX_BYTES: "{{ include "ragnerock.number" .Values.mcpUploads.platformTextMaxBytes }}"
+  PLATFORM_MCP_UPLOAD_URL_FETCH_SECONDS: "{{ include "ragnerock.number" .Values.mcpUploads.platformUrlFetchSeconds }}"
+  PLATFORM_MCP_UPLOAD_INLINE_MAX_BYTES: "{{ include "ragnerock.number" .Values.mcpUploads.platformInlineMaxBytes }}"
+  PLATFORM_MCP_REPORT_MAX_CITATIONS: "{{ include "ragnerock.number" .Values.platformMcp.reportMaxCitations }}"
+  PLATFORM_MCP_INBOX_MAX_ITEMS: "{{ include "ragnerock.number" .Values.platformMcp.inboxMaxItems }}"
+  PLATFORM_MCP_QUOTE_MIN_SIMILARITY: "{{ include "ragnerock.number" .Values.platformMcp.quoteMinSimilarity }}"
+  PLATFORM_MCP_HOOK_EVENTS_PER_MINUTE: "{{ include "ragnerock.number" .Values.platformMcp.hookEventsPerMinute }}"
+  PLATFORM_MCP_HOOK_EVENT_MAX_BYTES: "{{ include "ragnerock.number" .Values.platformMcp.hookEventMaxBytes }}"
+  PLATFORM_MCP_AUDIT_ARGUMENT_MAX_CHARS: "{{ include "ragnerock.number" .Values.platformMcp.auditArgumentMaxChars }}"
+  CONNECTED_AGENT_TOUCH_SECONDS: "{{ include "ragnerock.number" .Values.platformMcp.connectedAgentTouchSeconds }}"
+  PLATFORM_MCP_SESSION_IDLE_MINUTES: "{{ include "ragnerock.number" .Values.platformMcp.sessionIdleMinutes }}"
+  CONNECTED_WORK_MAX_ATTEMPTS: "{{ include "ragnerock.number" .Values.platformMcp.workItemMaxAttempts }}"
+  CONNECTED_WORK_ITEM_MAX_CHARS: "{{ include "ragnerock.number" .Values.platformMcp.workItemMaxChars }}"
+  PLATFORM_MCP_GET_WORK_MAX_ITEMS: "{{ include "ragnerock.number" .Values.platformMcp.getWorkMaxItems }}"
   # Execution-API long-polls (plugin-orchestrator §6.3), in the same stream
   # slot class as the endpoint MCP waiters.
   ORCHESTRATOR_MAX_WAITERS: "{{ include "ragnerock.number" .Values.orchestrator.maxWaiters }}"
@@ -1294,6 +1354,7 @@ data:
   ASSIGNMENT_COMPACTION_TIMEOUT_SECONDS: "{{ include "ragnerock.number" .Values.assignments.compactionTimeoutSeconds }}"
   ASSIGNMENT_TURN_MAX_ITERATIONS: "{{ include "ragnerock.number" .Values.assignments.turnMaxIterations }}"
   ASSIGNMENT_RETRY_DELAY_SECONDS: "{{ include "ragnerock.number" .Values.assignments.retryDelaySeconds }}"
+  CONNECTED_WORK_ITEM_DEADLINE_HOURS: "{{ include "ragnerock.number" .Values.platformMcp.workItemDeadlineHours }}"
   UNIFIED_LOOP_TASK_KINDS: {{ .Values.unifiedLoop.taskKinds | quote }}
   SPAWN_PAGE_SIZE: "{{ include "ragnerock.number" .Values.workers.spawn.pageSize }}"
   SPAWN_TIME_BUDGET_SECONDS: "{{ include "ragnerock.number" .Values.workers.spawn.timeBudgetSeconds }}"
@@ -1452,7 +1513,8 @@ data:
 ---
 # audit-service configuration: ingest-time derivation caps, the partition
 # lifecycle, and the blob-export scan that self-dispatches /audit/export-run
-# tasks. LOG_LEVEL / ENVIRONMENT_IDENTIFIER come from the shared `-config` map.
+# tasks. LOG_LEVEL / ENVIRONMENT_IDENTIFIER come from the shared `-config` map;
+# the export watermark and the support-bundle settings come from `-core`.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -1470,9 +1532,10 @@ data:
   AUDIT_PROMPT_PREVIEW_MAX_CHARS: "{{ include "ragnerock.number" .Values.audit.promptPreviewMaxChars }}"
   AUDIT_ERROR_MESSAGE_MAX_CHARS: "{{ include "ragnerock.number" .Values.audit.errorMessageMaxChars }}"
   AUDIT_PARTITION_PRECREATE_MONTHS: "{{ include "ragnerock.number" .Values.auditService.partitionPrecreateMonths }}"
+  # Support-bundle trace building looks pages up in db-service.
+  DB_SERVICE_MAX_CONNECTIONS: "{{ include "ragnerock.number" .Values.auditService.dbService.maxConnections }}"
   AUDIT_EXPORT_RUN_URL: http://{{ include "ragnerock.fullname" . }}-audit-service:{{ include "ragnerock.number" .Values.auditService.service.port }}/audit/export-run
   AUDIT_EXPORT_RUN_AUDIENCE: http://{{ include "ragnerock.fullname" . }}-audit-service:{{ include "ragnerock.number" .Values.auditService.service.port }}
-  AUDIT_EXPORT_WATERMARK_MINUTES: "{{ include "ragnerock.number" .Values.auditService.export.watermarkMinutes }}"
   AUDIT_EXPORT_SCAN_LOOKBACK_HOURS: "{{ include "ragnerock.number" .Values.auditService.export.scanLookbackHours }}"
   AUDIT_EXPORT_LAG_ALERT_MINUTES: "{{ include "ragnerock.number" .Values.auditService.export.lagAlertMinutes }}"
   AUDIT_EXPORT_RUNNING_LEASE_MINUTES: "{{ include "ragnerock.number" .Values.auditService.export.runningLeaseMinutes }}"

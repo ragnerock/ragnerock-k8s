@@ -51,6 +51,13 @@ Note that in the event you are using the pgvector manifest, the default values w
 
 The chart refuses to install without `auth.secretKey` and `auth.accessKey`, and refuses the placeholder values older example files carried. `auth.secretKey` signs every session, so changing it later signs everyone out.
 
+Set the addresses people reach your install at. Each is an absolute `https://` (or `http://`) URL:
+
+- `api.url` -- the API, for example `https://api.example.com`
+- `frontend.url` -- the app, for example `https://app.example.com`
+
+People can connect their own AI tools (Claude, ChatGPT, Codex and others) to the Ragnerock MCP server at `<api.url>/api/mcp`, and the chart serves it by default. That needs both addresses, so the chart refuses to install without them unless you set `platformMcp.enabled: false`. See [Outside AI tools](#outside-ai-tools-the-ragnerock-mcp-server) below.
+
 Choose an identifier for your deployment, generally `ragnerock` is acceptable but you may wish to change it to a different value depending on your situation
 
 - `config.environmentIdentifier` -- whatever idenfifier you decide on
@@ -148,6 +155,22 @@ If you want to store your non-application (e.g. job statuses, configurations) da
 **Bring Your Own Blob Storage**
 
 To configure the location which Ragnerock will store raw document files, click on the profile button on the bottom left and select `Settings` from the menu that appears. From within the settings page, click on `Storage` under the integrations menu to bring up the BYOBS configuration screen. Click on `Add Storage` to bring up the configuration modal. Configure your blob storage as desired (GCP bucket, S3, or Azure blob storage) and click on `Create Configuration`. Once the configuration has been created, click on the `Validate` button to the right of your configuration to setup the bucket and validate the configuration. Finally, clickj on the `...` to the right of your configuration and select `Activate` to begin using the blob storage provider.
+
+## Outside AI tools: the Ragnerock MCP server
+
+People connect their own AI tools to Ragnerock through one MCP server at `<api.url>/api/mcp`. A tool acts as the person who connected it, with their permissions. Each person finds the address and copy-ready setup under Settings → Connect an outside AI tool, and each organization's administrators can turn connections off under Settings → Connections → Outside AI tools.
+
+The chart serves the server unless `platformMcp.enabled` is `false`. While it is on:
+
+- `api.url` and `frontend.url` must both be set to absolute URLs, or the chart refuses to render. `api.url` is the address tools connect to and the issuer their sign-in is bound to, so give the address people actually use, exactly as they'll type it.
+- Whatever fronts the API must route `/api/mcp`, `/.well-known/*` and `/api/oauth/*` on the API's host to the API, and `/oauth/authorize` on the app's host to the frontend.
+- It must not buffer server-sent events, and must let a response run for at least 240 seconds. Long tool calls stream progress while they wait.
+
+Tools that can't sign in (or installs that don't want sign-in, `platformMcp.oauthEnabled: false`) connect with a personal API token in the `Authorization` header instead.
+
+### Upgrading to a chart that serves the Ragnerock MCP server
+
+Earlier charts left the server off. From chart 1.10.0 it is on by default, and the chart refuses to render until `api.url` and `frontend.url` are set. Before you upgrade, either set both addresses and check your ingress routes the paths above, or set `platformMcp.enabled: false` to keep the server off.
 
 ## Upgrading from a chart that ran the Cloud Tasks emulator
 

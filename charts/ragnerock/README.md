@@ -1,6 +1,6 @@
 # ragnerock
 
-![Version: 1.9.2](https://img.shields.io/badge/Version-1.9.2-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v2026.11.18](https://img.shields.io/badge/AppVersion-v2026.11.18-informational?style=flat-square)
+![Version: 1.10.0](https://img.shields.io/badge/Version-1.10.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v2026.11.30](https://img.shields.io/badge/AppVersion-v2026.11.30-informational?style=flat-square)
 
 Ragnerock research intelligence platform
 
@@ -31,6 +31,7 @@ Ragnerock research intelligence platform
 | api.affinity | object | `{}` | Pod affinity rules (overrides `global.affinity`) |
 | api.annotations | object | `{}` | Annotations added to this workload's metadata (merged with `global.annotations`; per-service keys take precedence) |
 | api.assignmentStreamPollSeconds | float | `2` | Seconds between an assignment's live stream reading the assignment and its transcript for what changed |
+| api.auditBundleDownloadLinkSeconds | int | `60` | Seconds an audit support bundle's one-time browser download link works |
 | api.autoscaling | object | `{"enabled":false,"maxReplicas":5,"minReplicas":1,"targetCPUUtilizationPercentage":80,"targetMemoryUtilizationPercentage":80}` | Optional horizontal pod autoscaler. Requires CPU/memory requests to be set under `resources` for the targeted metrics to work. When enabled, `replicaCount` is ignored (the HPA manages the replica count). |
 | api.autoscaling.targetCPUUtilizationPercentage | int | `80` | Target average CPU utilization (% of requests). Set to null to disable. |
 | api.autoscaling.targetMemoryUtilizationPercentage | int | `80` | Target average memory utilization (% of requests). Set to null to disable. |
@@ -38,6 +39,7 @@ Ragnerock research intelligence platform
 | api.capacityWaitSeconds | float | `5` | Seconds a request waits for capacity before it is rejected |
 | api.cellSourcePassageMaxChars | int | `2000` | Characters of a paragraph, or of a spreadsheet row's cells, a query cell's source card is sent |
 | api.cellSourceResolveMaxAnchors | int | `200` | Most anchors one request to resolve query cell sources may carry (a 100-row results page with two anchored sources is 200) |
+| api.codeReviewSaveTimeoutSeconds | int | `15` | Seconds the security review's model call may run when a CODE task is created or updated. The review is advisory, so past this the save returns without a verdict. |
 | api.dbServiceMaxConnections | int | `40` | Concurrent HTTP connections to db-service, bounding the source so a spike queues here rather than arriving as load db-service has to shed |
 | api.dbThreadpoolSize | int | `64` | Threads serving blocking DB work off the event loop |
 | api.documentDownloadChunkBytes | int | `1048576` | Size (bytes) of each chunk streamed back to the client on a document download |
@@ -81,7 +83,7 @@ Ragnerock research intelligence platform
 | api.taskSample.maxFileBytes | int | `20971520` | Max workbench attachment size accepted by the parse-sample endpoint. The file rides to the worker as base64 JSON (~4/3 the size), so keep it at or below 20 MiB |
 | api.taskSample.parseTimeoutSeconds | int | `300` | API-side read timeout on the synchronous worker parse call, in seconds. Whole-document OCR of a large PDF via an external backend takes minutes |
 | api.tolerations | list | `[]` | Pod tolerations (overrides `global.tolerations`) |
-| api.url | string | `""` | The address browsers and third parties reach the API at. Used for the frontend's `NEXT_PUBLIC_API_URL` and, as `PUBLIC_API_URL`, for the client metadata document an authorization server fetches while a user connects an MCP tool. The chart ships no ingress, so whatever fronts the API must let `/api/oauth/client-metadata` through unauthenticated for that path to work; leave this empty and sign-ins register a client dynamically instead |
+| api.url | string | `""` | The address browsers and third parties reach the API at, an absolute http(s) origin such as https://api.example.com. Used for the frontend's `NEXT_PUBLIC_API_URL` and, as `PUBLIC_API_URL`, for the address outside AI tools connect to (the Ragnerock MCP server and its sign-in issuer) and the client metadata document an authorization server fetches while a user connects an MCP tool. The chart ships no ingress, so whatever fronts the API must route `/api/mcp`, `/.well-known/*` and `/api/oauth/*` to it. Required while `platformMcp.enabled` is on |
 | api.validationStreamReadTimeoutSeconds | int | `120` | Read timeout between events of a streamed validation run, in seconds. One test can take a reasoning model most of a minute on large inputs |
 | api.validationTokenTtlSeconds | int | `900` | How long a passing AI-settings validation lets a save of the same settings skip re-testing, in seconds |
 | api.volumeMounts | list | `[]` | Container volume mounts (list of Kubernetes volumeMount specs) |
@@ -121,6 +123,17 @@ Ragnerock research intelligence platform
 | assignments.waitMaxDays | int | `30` | The longest deadline a wait may name, in days. Cloud Tasks cannot schedule a delivery further out than 30 days. |
 | audit.batchMaxBytes | int | `819200` |  |
 | audit.batchMaxEvents | int | `50` |  |
+| audit.bundles | object | `{"listDays":30,"maxAttempts":3,"maxBytes":5368709120,"maxRangeDays":60,"maxTraces":10000,"partMaxBytes":134217728,"retentionDays":7,"runningLeaseMinutes":45,"stepSeconds":600,"traceConcurrency":8}` | Support bundles (docs/design-docs/audit-support-bundles.md): an admin's one-off zip of the audit log for a range. Read by the API and audit-service |
+| audit.bundles.listDays | int | `30` | How far back, in days, the bundle list looks |
+| audit.bundles.maxAttempts | int | `3` | Attempts one build step may use before the bundle fails |
+| audit.bundles.maxBytes | int | `5368709120` | Cap on a bundle's size in bytes; past it the bundle fails |
+| audit.bundles.maxRangeDays | int | `60` | Longest range one bundle may cover, in days |
+| audit.bundles.maxTraces | int | `10000` | Most runs one bundle traces; the manifest counts the runs left out |
+| audit.bundles.partMaxBytes | int | `134217728` | Uncompressed bytes per staged part |
+| audit.bundles.retentionDays | int | `7` | Days a finished bundle's zip is kept |
+| audit.bundles.runningLeaseMinutes | int | `45` | How long a running build step belongs to its delivery. Raised above the queue's dispatch deadline if set lower |
+| audit.bundles.stepSeconds | int | `600` | Time budget of one build step, in seconds. Lowered to half the queue's dispatch deadline if set higher |
+| audit.bundles.traceConcurrency | int | `8` | Traces built at once, so a warehouse-backed data DB isn't flooded |
 | audit.drainTimeoutSeconds | float | `8` |  |
 | audit.emitEnabled | bool | `true` |  |
 | audit.errorMessageMaxChars | int | `2000` |  |
@@ -146,10 +159,11 @@ Ragnerock research intelligence platform
 | auditService.database.maxOverflow | int | `10` | Extra connections allowed beyond poolSize |
 | auditService.database.poolSize | int | `5` | Persistent DB connections held by the pool. SQLAlchemy's own default, named explicitly so the connection budget sums a visible number |
 | auditService.database.poolTimeout | int | `5` | Seconds a request waits for a connection before failing |
+| auditService.dbService.maxConnections | int | `20` | Connections the audit-service's db-service client may hold, for support-bundle trace building |
 | auditService.export.lagAlertMinutes | int | `120` | Oldest-incomplete-window age past which the scan logs a lag alert |
 | auditService.export.runningLeaseMinutes | int | `60` | How long a running export run belongs to the delivery that started it; a second delivery inside it is acknowledged without exporting, and past it the run is taken over |
 | auditService.export.scanLookbackHours | int | `26` | Bounded catch-up horizon the export scan considers for missing windows |
-| auditService.export.watermarkMinutes | int | `15` | Ingest-lag settle time before an export window is declared complete |
+| auditService.export.watermarkMinutes | int | `15` | Ingest-lag settle time before an export window is declared complete. Also the latest a support bundle's range may end, so the API reads it too |
 | auditService.extraEnv | list | `[]` | Extra container environment variables (list of Kubernetes EnvVar specs, so `valueFrom` works). Rendered after the chart's own, so an entry here overrides a variable of the same name the chart sets |
 | auditService.image.name | string | `"audit-service"` |  |
 | auditService.image.tag | string | `""` | Overwrites global value if set |
@@ -385,10 +399,14 @@ Ragnerock research intelligence platform
 | frontend.serviceAccount.create | bool | `false` | Create a service account for this deployment's pods |
 | frontend.serviceAccount.name | string | `""` | Service account name to use; if empty and `create` is true a name is generated |
 | frontend.tolerations | list | `[]` | Pod tolerations (overrides `global.tolerations`) |
-| frontend.url | string | `""` |  |
+| frontend.url | string | `""` | The address people reach the app at, an absolute http(s) origin such as https://app.example.com. Becomes `FRONTEND_ORIGIN`: sign-in redirects and the page where outside AI tools ask to connect (`/oauth/authorize`) live here. Required while `platformMcp.enabled` is on |
 | frontend.volumeMounts | list | `[]` | Container volume mounts (list of Kubernetes volumeMount specs) |
 | frontend.volumes | list | `[]` | Pod volumes to mount into the deployment (list of Kubernetes volume specs) |
 | fullnameOverride | string | `nil` |  |
+| githubApp.clientId | string | `""` | The app's OAuth client id |
+| githubApp.clientSecret | string | `""` | The app's client secret. Every tenant shares it, so only the API, worker, and subtask-worker load it |
+| githubApp.existingSecret | string | `""` | Use a pre-existing secret (must provide key `GITHUB_APP_CLIENT_SECRET`) instead of generating one. When set, `clientSecret` is ignored. |
+| githubApp.slug | string | `""` | The app's URL name, from github.com/apps/<slug> |
 | gitops.codeReviewBudgetSeconds | int | `60` | Wall-clock budget for the code security review that runs after a GitOps apply, in seconds. Agents not reached in time are reported unreviewed. |
 | gitops.existingSecret | string | `""` | Use a pre-existing secret (must provide key `GITOPS_SEALING_PRIVATE_KEY`) instead of generating one. When set, `sealingPrivateKey` is ignored. |
 | gitops.maxManifestBytes | int | `5242880` | Largest manifest `POST /api/gitops/apply` accepts, in bytes |
@@ -441,6 +459,8 @@ Ragnerock research intelligence platform
 | limits.concurrency.maxConcurrentSubtasks | int | `50` |  |
 | limits.concurrency.maxConcurrentToollessAnnotations | int | `50` | Per-subtask concurrency of a function-shaped operator's tool-less calls on the unified loop (`unifiedLoop.taskKinds` lists `function_shaped`); bounded process-wide by the annotation-target and agent-call gates |
 | limits.dbIdsPerRequest | int | `200` | Ids per request to a db-service '*-by-ids' endpoint, and the ceiling those endpoints enforce -- one value, because the client's chunk size and the server's limit are one decision. A URL byte budget: each id costs 41 bytes of request line, so 200 is about 8.2 KB, half the smallest limit in the path. |
+| limits.dbWriteBatchMaxBytes | int | `16000000` | Most bytes one batch-write request to db-service carries for chunks, pages, images, sheets and tool-call records; larger writes are paged. Kept well under Cloud Run's 32 MiB request limit |
+| limits.dbWriteBatchMaxItems | int | `1000` | Most items one batch-write request to db-service carries for chunks, pages, images, sheets and tool-call records; larger writes are paged. Must stay at or below db-service's own batch limit (BATCH_LIMIT, 10,000) |
 | limits.notificationOutputMaxPerSubtask | int | `50` | Most inbox notifications one notification output may create per subtask. The rest collapse into a single summary per recipient, so a row-scoped source over a large sheet cannot flood anyone's inbox |
 | limits.requiredFunctionsPerNode | int | `3` | Functions one workflow node may require its agent to call before it answers. Each can cost a forced model call per target, so the cap bounds that cost |
 | limits.run.claimStaleSeconds | int | `300` | Seconds without a heartbeat before another delivery may take over a run being parsed; must be several times the interval and above the DB pool timeout |
@@ -513,6 +533,13 @@ Ragnerock research intelligence platform
 | loops.heartbeatIntervalSeconds | int | `30` | How often a running loop refreshes its row. The reaper fails a row after three of these, so this is also how fast a crashed loop is told from a slow one. |
 | loops.registryEnabled | bool | `true` | Write a registry row for every live loop. Set to false to write no rows; every loop still carries its id into audit rows, memory provenance and annotation metadata, so only the live view is lost. |
 | loops.registryWriteTimeoutSeconds | int | `5` | Ceiling on one registry write; past it the write is dropped with a warning and the reaper closes the row |
+| mcpUploads | object | `{"maxBytes":33554432,"pendingMax":20,"platformInlineMaxBytes":1048576,"platformTextMaxBytes":1048576,"platformUrlFetchSeconds":60,"ttlSeconds":3600}` | Files an agent sends through MCP, on the platform MCP server and on endpoints' MCP servers: a tool issues an upload slot, and the bytes come to `/api/mcp/uploads/` separately. |
+| mcpUploads.maxBytes | int | `33554432` | The most one file may be, in bytes. The effective limit is the lower of this and the account's upload limit (and an endpoint's own). At least 1 |
+| mcpUploads.pendingMax | int | `20` | The most slots one caller may hold, issued and not yet used. At least 1 |
+| mcpUploads.platformInlineMaxBytes | int | `1048576` | The most a call's files may carry inline (base64 in the call itself) through the platform server's files extension, in bytes. Its base64 must fit `platformMcp.maxBodyBytes`. Zero or more |
+| mcpUploads.platformTextMaxBytes | int | `1048576` | The most text the platform server's upload_document takes in the call, in bytes: content the agent wrote itself. Keep it under `platformMcp.maxBodyBytes`. At least 1 |
+| mcpUploads.platformUrlFetchSeconds | int | `60` | The whole budget, in seconds, for fetching one URL source of the platform server's upload_document. Its connect timeout and private-address rule follow `endpoints.mcp`'s URL input settings. More than 0 |
+| mcpUploads.ttlSeconds | int | `3600` | How long an upload slot and its token hold. At least 1200, because Claude needs an upload URL to stay valid for 20 minutes |
 | memory | object | `{"contextMaxChars":6000,"contextMaxRecords":15,"hookInputMaxChars":48000,"hookTurnTokenBudget":400000,"hooksEnabled":true,"retrievalMaxIterations":5,"retrievalSearchBudget":3,"retrievalTimeoutSeconds":60,"schemaHardCap":100,"searchBudgetAnnotation":8,"tableFactsHeadTokens":800,"tableFactsMaxOutputTokens":16384,"tableFactsMaxPerPage":400,"tableFactsPageFraction":0.3,"tableFactsSubtaskPages":8,"toolsEnabled":true,"writeBudgetAnnotation":12,"writeBudgetNotebook":8,"writerMaxIterations":16,"writerPhaseTimeoutSeconds":300}` | Agentic memory: the ops kill switch, schema-proliferation caps, and the per-run write budgets that bound a single agent's memory writes. |
 | memory.contextMaxChars | int | `6000` | Characters of memory a workflow agent is shown for one item |
 | memory.contextMaxRecords | int | `15` | Records a workflow agent is shown for one item |
@@ -534,7 +561,8 @@ Ragnerock research intelligence platform
 | memory.writeBudgetNotebook | int | `8` | Memory writes allowed in a single notebook turn |
 | memory.writerMaxIterations | int | `16` | Iteration cap of the memory writer subagent |
 | memory.writerPhaseTimeoutSeconds | int | `300` | Seconds one subtask's memory writer phase may take; writes still running are dropped and counted |
-| messageBoard | object | `{"enabled":true,"inboxMaxAgeDays":30,"inboxMaxEntries":10,"maxBodyChars":1000,"maxHandles":20,"writeBudget":4}` | Agent message board: the ops switch (independent of memory.toolsEnabled), the message body cap, and the bounds on the inbox listing and the write budget. |
+| memoryWiki | object | `{"enabled":true}` | The memory wiki (memory-wiki.md): a project's versioned markdown memory, seeded into harness sessions. |
+| memoryWiki.enabled | bool | `true` | Turn on the memory wiki: the Wiki tab, seeding harness sessions with it, and saving their notes to it. False keeps what it holds. |
 | messageBoard.enabled | bool | `true` | Expose the message board's tools to agents in projects that switch it on. |
 | messageBoard.inboxMaxAgeDays | int | `30` | Days after which a message is no longer listed for anyone |
 | messageBoard.inboxMaxEntries | int | `10` | Entries in one inbox listing; also the read/archive budget per invocation |
@@ -665,27 +693,53 @@ Ragnerock research intelligence platform
 | pauses | object | `{"checkTtlSeconds":5,"notifyMaxRecipients":500}` | The pause check's cache window and notification cap. |
 | pauses.checkTtlSeconds | int | `5` | How long a loop may reuse the answer to "am I paused?". A drained batch of parallel tool calls then costs one lookup; also the worst-case delay before a pause lands. |
 | pauses.notifyMaxRecipients | int | `500` | Cap on how many people one pause notifies, so an account-wide pause in a large workspace cannot write a notification row per member inside the administrator's request. |
-| platformMcp | object | `{"defaultWaitSeconds":55,"enabled":false,"keepaliveSeconds":15,"listMaxItems":200,"manifestRateLimitPerMinute":20,"maxBodyBytes":4194304,"maxRunsPerCall":100,"maxStreams":4,"maxWaitSeconds":240,"oauthEnabled":true,"pollSeconds":2,"queryMaxRows":1000,"rateLimitPerMinute":120,"readMaxPages":10,"resultMaxBytes":98304}` | The platform MCP server at `/api/mcp`: a person's own agent (Claude, Codex, Antigravity) using the workspace as them, through one account-wide MCP server. |
+| platformMcp | object | `{"appResultMaxBytes":524288,"appsBundlePath":"/app/mcp-apps/index.html","auditArgumentMaxChars":2000,"briefingCacheSeconds":60,"codeImageMaxPx":1024,"codeMaxImages":2,"connectedAgentTouchSeconds":60,"defaultWaitSeconds":55,"enabled":true,"getWorkMaxItems":10,"graphCacheSeconds":60,"graphMaxNodes":300,"hookEventMaxBytes":8192,"hookEventsPerMinute":600,"inboxMaxItems":50,"keepaliveSeconds":15,"listMaxItems":200,"listTtlSeconds":300,"manifestRateLimitPerMinute":20,"maxBodyBytes":4194304,"maxRunsPerCall":100,"maxStreams":4,"maxWaitSeconds":240,"notebooksPerHour":20,"oauthEnabled":true,"personTokenTtlSeconds":3600,"pollSeconds":2,"queryMaxRows":1000,"quoteMinSimilarity":0.9,"rateLimitPerMinute":120,"readMaxPages":10,"reportMaxCitations":200,"requestStateTtlSeconds":600,"resultMaxBytes":98304,"sessionIdleMinutes":30,"viewMetaMaxBytes":65536,"viewQueryMaxRows":5000,"viewRateLimitPerMinute":600,"workItemDeadlineHours":24,"workItemMaxAttempts":5,"workItemMaxChars":40000}` | The platform MCP server at `/api/mcp`: a person's own agent (Claude, Codex, Antigravity) using the workspace as them, through one account-wide MCP server. |
+| platformMcp.appResultMaxBytes | int | `524288` | Serialized result cap, in bytes, for tools only a view calls (page images, result pages) |
+| platformMcp.appsBundlePath | string | `"/app/mcp-apps/index.html"` | Path, inside the API image, of the app HTML that views render; missing, the server offers no views |
+| platformMcp.auditArgumentMaxChars | int | `2000` | The longest free-text argument the access ledger keeps whole on a tool call's audit event; longer text is cut and flagged. Ids and SQL are kept as given. At least 64 |
+| platformMcp.briefingCacheSeconds | int | `60` | How long one API pod reuses a project's get_project_briefing (its tables, memory catalog and skills); access is checked on every call. 0 builds it on every call |
+| platformMcp.codeImageMaxPx | int | `1024` | The longest side, in pixels, of each plot a run_code result shows the model |
+| platformMcp.codeMaxImages | int | `2` | The most plots one run_code result shows the model as images; every plot stays in the notebook |
+| platformMcp.connectedAgentTouchSeconds | int | `60` | How often, at most, a connected agent's last-seen time is written; the API keeps each agent's id in process for as long |
 | platformMcp.defaultWaitSeconds | int | `55` | Wait budget, in seconds, for a waiting tool's call that omits `wait_seconds`. Under the TypeScript MCP SDK's absolute 60 s request timeout |
-| platformMcp.enabled | bool | `false` | Serve the platform MCP server. Off by default: turn it on when this install is ready for outside agents to act in its workspaces. When false the route answers 404 |
+| platformMcp.enabled | bool | `true` | Serve the platform MCP server. On by default, so people can connect their own AI tools; each workspace's administrators can still turn it off. Needs `api.url` and `frontend.url`, each an absolute http(s) origin, or the chart refuses to render. When false the route answers 404 |
+| platformMcp.getWorkMaxItems | int | `10` | The most items of a manual task one get_work serves the outside AI tool working them, each with its input. Fewer go out when their inputs would pass half the result size limit; the rest wait for its next call. At least 1 |
+| platformMcp.graphCacheSeconds | int | `60` | How long one API pod reuses a project's whole memory graph for a memory graph view's own reads (its first load, expands and refocuses); access is checked on every read and show_memory_graph always reads afresh. 0 assembles the graph on every read |
+| platformMcp.graphMaxNodes | int | `300` | The most entities a memory graph view or show_memory_graph holds, for every bound |
+| platformMcp.hookEventMaxBytes | int | `8192` | What one tool call an AI tool's host reports through its hooks stores, in bytes: its session, the tool's name and digests. The tool's input and output are digested as they arrive and never stored; this caps the host's own strings, which are cut to fit and flagged. At least 1024 |
+| platformMcp.hookEventsPerMinute | int | `600` | Tool calls one hook key may report to /api/mcp/hooks/events, and Stop checks it may ask /api/mcp/hooks/stop, per minute each. An AI tool's host reports every tool call its agent makes; past this the route answers 429, which the host ignores. At least 1 |
+| platformMcp.inboxMaxItems | int | `50` | The most messages, and the most subagents waiting on a reply, one check_inbox returns to an outside AI tool. The messages it returns are marked read; the rest stay unread for its next call |
 | platformMcp.keepaliveSeconds | int | `15` | Idle seconds between keepalives on a streaming call. Under Cloudflare's 100 s ceiling on a silent origin |
 | platformMcp.listMaxItems | int | `200` | The `limit` ceiling of every list tool |
+| platformMcp.listTtlSeconds | int | `300` | How long an AI tool on the 2026-07-28 MCP revision may treat the tool lists, resource lists, resource reads and server/discover answers of the platform and endpoint MCP servers as fresh (their ttlMs). 0 marks every list stale at once |
 | platformMcp.manifestRateLimitPerMinute | int | `20` | validate_manifest and apply_manifest calls one person may make per minute; a dry run executes every importer |
 | platformMcp.maxBodyBytes | int | `4194304` | JSON-RPC request-body ceiling, in bytes. Manifests are the largest legitimate argument |
 | platformMcp.maxRunsPerCall | int | `100` | The most run specs one run_agent call takes; each spec is a run |
 | platformMcp.maxStreams | int | `4` | Streaming calls one API instance holds before waiting tools answer at once. Shares half of `api.maxConcurrentStreams` with `endpoints.mcp.maxWaiters` and `orchestrator.maxWaiters` |
 | platformMcp.maxWaitSeconds | int | `240` | Ceiling, in seconds, on a call's `wait_seconds`, measured from request arrival |
+| platformMcp.notebooksPerHour | int | `20` | Notebooks an outside AI tool may create for one person in one project per hour; past it, work runs but is not saved |
 | platformMcp.oauthEnabled | bool | `true` | Let hosts sign in with OAuth (Claude Cowork and Desktop accept nothing else). Needs `api.url`, the issuer |
+| platformMcp.personTokenTtlSeconds | int | `3600` | How long the person token a result gives a Ragnerock view holds. The view echoes it to take a person-only action (keep, decide, confirm), once each; a view left open longer asks the person to refresh it |
 | platformMcp.pollSeconds | int | `2` | How often, in seconds, a waiting tool re-reads the job or assignment it waits on |
 | platformMcp.queryMaxRows | int | `1000` | The `limit` ceiling of the query tool; the result size cap usually binds first |
+| platformMcp.quoteMinSimilarity | float | `0.9` | The least similarity, 0.5 to 1, the words a citation quotes may have to the passage it cites and still match (save_report, remember, post_message). Below it a report's citation is misquoted and the other two are refused; 1 asks for the words exactly |
 | platformMcp.rateLimitPerMinute | int | `120` | Tool calls one person may make per minute |
 | platformMcp.readMaxPages | int | `10` | The most pages one read_document call returns |
+| platformMcp.reportMaxCitations | int | `200` | The most citations one save_report checks. Each resolves a passage, a dataframe row, a cell or an artifact, so this bounds the reads one report makes |
+| platformMcp.requestStateTtlSeconds | int | `600` | How long a confirmation asked for in an AI tool's own form (the person-only actions, on the 2026-07-28 MCP revision) stays answerable. A person who answers later is asked again |
 | platformMcp.resultMaxBytes | int | `98304` | Serialized tool-result cap, in bytes; also the result-size hint published to hosts |
+| platformMcp.sessionIdleMinutes | int | `30` | How long an outside AI tool's session in a project lasts without a call before Agent activity ends it as idle; its next call opens a new one. At least 1 |
+| platformMcp.viewMetaMaxBytes | int | `65536` | View data, in bytes, a tool result carries for a client that renders views; over it the view falls back to the result's text |
+| platformMcp.viewQueryMaxRows | int | `5000` | The `limit` ceiling of a view's own query (more rows, an edited query) |
+| platformMcp.viewRateLimitPerMinute | int | `600` | Calls a view may make for one person per minute |
+| platformMcp.workItemDeadlineHours | int | `24` | Hours an item of a manual task waits for the outside AI tool that started its run to submit it, before it expires and fails. Read by the workers. At least 1 |
+| platformMcp.workItemMaxAttempts | int | `5` | Refused submissions of any kind an item of a manual task takes from the outside AI tool working it before the item fails; a retry of the call last refused spends nothing. At least 1 |
+| platformMcp.workItemMaxChars | int | `40000` | Characters of a manual task's item the outside AI tool working it is served: the item, the run's inputs and the earlier tasks' records. A submission's rules check against the same text. At least 1 |
 | platformMetrics | object | `{"existingSecret":"","rateLimitPerMinute":12,"scrapeToken":""}` | The operator's Prometheus scrape of runs, subtasks, queues and workers, served by the API at `/api/metrics/platform` |
 | platformMetrics.existingSecret | string | `""` | Use a pre-existing secret (must provide key `METRICS_SCRAPE_TOKEN`) instead of generating one. When set, `scrapeToken` is ignored |
 | platformMetrics.rateLimitPerMinute | int | `12` | Scrapes per client IP per minute |
 | platformMetrics.scrapeToken | string | `""` | Bearer token a scraper must send. Empty turns the route off (it answers 404) |
-| projectTools | object | `{"annotationQueueWaitSeconds":120,"annotationToolCallRecordResultMaxChars":40000,"auditResultMaxChars":8000,"buildTimeBudgetSeconds":600,"busyWaitSeconds":5,"callTimeoutMaxSeconds":120,"callTimeoutSeconds":30,"connectTimeoutSeconds":5,"connectors":{"clients":"","existingSecret":""},"connectorsDisabled":"","connectorsEnabled":"","descriptionMaxChars":1024,"discoveryTimeoutSeconds":20,"enabled":true,"executionLogEnabled":true,"executionLogWriteTimeoutSeconds":5,"headerValueMaxChars":4096,"longDescriptionMaxChars":4096,"longParamDescriptionMaxChars":2048,"maxCallsPerInvocation":10,"maxConcurrentCalls":20,"maxFunctionsPerTask":80,"maxHeaders":20,"maxPerTask":10,"maxResultImages":4,"maxUserToolsPerProject":25,"mcpMaxFunctions":30,"oauthClientMetadataCacheSeconds":3600,"oauthEnabled":true,"oauthFlowTtlSeconds":600,"oauthMetadataMaxBytes":65536,"oauthRefreshLeaseSeconds":30,"oauthRefreshSkewSeconds":60,"oauthStartDeadlineSeconds":30,"oauthTokenRequestTimeoutSeconds":10,"paramDescriptionMaxChars":256,"privateEgressAllowlist":"","requestBodyMaxBytes":262144,"responseMaxBytes":262144,"restMaxRoutes":30,"resultMaxChars":32000,"rowTimeBudgetSeconds":360,"schemaMaxBytes":16384,"schemaMaxDepth":5}` | Tools: the ops kill switch plus the size, time, and concurrency bounds for the MCP servers and REST APIs a project points its agents at. |
+| projectTools | object | `{"annotationQueueWaitSeconds":120,"annotationToolCallRecordResultMaxChars":40000,"auditResultMaxChars":8000,"buildTimeBudgetSeconds":600,"busyWaitSeconds":5,"callTimeoutMaxSeconds":120,"callTimeoutSeconds":30,"catalogEntryMaxChars":200,"catalogMaxChars":24000,"connectTimeoutSeconds":5,"connectors":{"clients":"","existingSecret":""},"connectorsDisabled":"","connectorsEnabled":"","descriptionMaxChars":1024,"discoveryMaxBytes":1048576,"discoveryTimeoutSeconds":20,"eagerLoadMaxFunctions":20,"enabled":true,"executionLogEnabled":true,"executionLogWriteTimeoutSeconds":5,"headerValueMaxChars":4096,"loadMaxCalls":5,"longDescriptionMaxChars":4096,"longParamDescriptionMaxChars":2048,"maxCallsPerInvocation":10,"maxConcurrentCalls":20,"maxHeaders":20,"maxLoadedFunctions":64,"maxResultImages":4,"mcpMaxFunctions":200,"oauthClientMetadataCacheSeconds":3600,"oauthEnabled":true,"oauthFlowTtlSeconds":600,"oauthMetadataMaxBytes":65536,"oauthRefreshLeaseSeconds":30,"oauthRefreshSkewSeconds":60,"oauthStartDeadlineSeconds":30,"oauthTokenRequestTimeoutSeconds":10,"paramDescriptionMaxChars":256,"privateEgressAllowlist":"","requestBodyMaxBytes":262144,"responseMaxBytes":262144,"restMaxRoutes":100,"resultMaxChars":32000,"rowTimeBudgetSeconds":360,"schemaMaxBytes":16384,"schemaMaxDepth":5,"taskEagerLoadMaxFunctions":80}` | Tools: the ops kill switch plus the size, time, and concurrency bounds for the MCP servers and REST APIs a project points its agents at. |
 | projectTools.annotationQueueWaitSeconds | int | `120` | How long an annotation call waits for the same semaphores. A refused call there is a failed row, so it queues; a row that still starves past this is classified retryable and costs a redelivery |
 | projectTools.annotationToolCallRecordResultMaxChars | int | `40000` | Cap on a stored annotation tool-call result (provenance, not replay) |
 | projectTools.auditResultMaxChars | int | `8000` | Cap on the result text carried in an external-tool audit payload |
@@ -693,27 +747,30 @@ Ragnerock research intelligence platform
 | projectTools.busyWaitSeconds | int | `5` | How long a notebook call waits for a concurrency semaphore before failing in-band; a person is waiting on that path |
 | projectTools.callTimeoutMaxSeconds | int | `120` | Cap on a per-route or per-server timeout override |
 | projectTools.callTimeoutSeconds | int | `30` | Per-call wall clock when the route or server sets none |
+| projectTools.catalogEntryMaxChars | int | `200` | The longest function summary or tool description the catalog shows |
+| projectTools.catalogMaxChars | int | `24000` | Budget in characters for the load_tools catalog; over it the catalog collapses largest tool first |
 | projectTools.connectTimeoutSeconds | int | `5` | Connect timeout, so unreachable hosts fail fast |
-| projectTools.connectors.clients | string | `""` | The OAuth apps this deployment registered for the built-in connectors that have no dynamic registration (GitHub, Asana, Slack), as JSON keyed by connector: {"github": {"client_id": "...", "client_secret": "...", "install_url": "https://github.com/apps/<slug>/installations/new"}}. Every tenant shares these apps, so only the API, worker, and subtask-worker load them. Empty leaves those connectors unconfigured |
+| projectTools.connectors.clients | string | `""` | The OAuth apps this deployment registered for the built-in connectors that have no dynamic registration (Asana, Slack), as JSON keyed by connector: {"slack": {"client_id": "...", "client_secret": "..."}}. Not GitHub: the deployment's GitHub App is `githubApp`, and a "github" key stops the API and workers at startup. Every tenant shares these apps, so only the API, worker, and subtask-worker load them. Empty leaves those connectors unconfigured |
 | projectTools.connectors.existingSecret | string | `""` | Use a pre-existing secret (must provide key `TOOL_CONNECTOR_CLIENTS`) instead of generating one. When set, `clients` is ignored. |
 | projectTools.connectorsDisabled | string | `""` | Built-in MCP connectors turned off on this deployment, comma-separated (for example "linear,slack"): hidden from the catalog, refused on create and start, and not built for existing tools. An unknown name stops the API and workers at startup. Set on the API, worker, and subtask-worker only |
 | projectTools.connectorsEnabled | string | `""` | Built-in MCP connectors that ship turned off and this deployment turns on, comma-separated (for example "gong"). Naming a connector that is already on does nothing, and connectorsDisabled wins over this list. An unknown name stops the API and workers at startup. Set on the API, worker, and subtask-worker only |
 | projectTools.descriptionMaxChars | int | `1024` | Maximum function description length (it rides every prompt) |
+| projectTools.discoveryMaxBytes | int | `1048576` | Streamed read cap for one page of an MCP tools/list, in decoded bytes; above the response cap, since a listing holds every tool's schemas |
 | projectTools.discoveryTimeoutSeconds | int | `20` | Timeout for an MCP tools/list call at save or refresh |
+| projectTools.eagerLoadMaxFunctions | int | `20` | Conversations carry every MCP/REST function up to this many; above it they load functions on demand through load_tools |
 | projectTools.enabled | bool | `true` | Serve user-defined tools. Set to false to build no MCP or REST tools anywhere and ignore the system-tool rows (a full revert to the built-in list). |
 | projectTools.executionLogEnabled | bool | `true` | Record every MCP/REST call an agent makes as a row of the tool's tool_<slug> table in the customer's data DB (the audit trail is unaffected) |
 | projectTools.executionLogWriteTimeoutSeconds | int | `5` | Ceiling on one execution-log write; past it the row is dropped with a warning |
 | projectTools.headerValueMaxChars | int | `4096` | Maximum header value length in characters (a JWT fits) |
+| projectTools.loadMaxCalls | int | `5` | load_tools calls allowed in one loop invocation |
 | projectTools.longDescriptionMaxChars | int | `4096` | Function description length kept for a catalog connector whose descriptions carry the call contract (Notion) |
 | projectTools.longParamDescriptionMaxChars | int | `2048` | Per-parameter description length kept for such a connector |
 | projectTools.maxCallsPerInvocation | int | `10` | Default per-invocation call budget on every tool function |
 | projectTools.maxConcurrentCalls | int | `20` | Per-process concurrency semaphore and egress pool size |
-| projectTools.maxFunctionsPerTask | int | `80` | Expanded tool functions one consumer may carry (the notebook, or one task) |
 | projectTools.maxHeaders | int | `20` | Request headers configurable on one tool |
-| projectTools.maxPerTask | int | `10` | Tools a single task may select |
+| projectTools.maxLoadedFunctions | int | `64` | The most on-demand functions one loop may have loaded at once |
 | projectTools.maxResultImages | int | `4` | MCP image blocks attached to a notebook tool result |
-| projectTools.maxUserToolsPerProject | int | `25` | MCP + REST tools a single project may define |
-| projectTools.mcpMaxFunctions | int | `30` | Discovered functions kept per MCP server |
+| projectTools.mcpMaxFunctions | int | `200` | Discovered functions kept per MCP server (a bound on the stored discovery snapshot) |
 | projectTools.oauthClientMetadataCacheSeconds | int | `3600` | How long an authorization server may cache the client metadata document this deployment serves. API only |
 | projectTools.oauthEnabled | bool | `true` | Allow an MCP tool to sign in to its server with OAuth. Set to false to refuse the editing routes, build nothing from connected rows, and hide the option in the panel |
 | projectTools.oauthFlowTtlSeconds | int | `600` | Life of a pending sign-in: long enough to sign in at the provider and approve a consent screen, short enough that an abandoned click is not a standing authorization. API only |
@@ -726,11 +783,12 @@ Ragnerock research intelligence platform
 | projectTools.privateEgressAllowlist | string | `""` | Comma-separated hostnames, hostname suffixes (".corp.internal"), or CIDRs a tool may target even though they resolve to private addresses, and for which http:// is accepted. Empty means public HTTPS only. Name hosts rather than ranges: every service on an allowlisted host becomes reachable. |
 | projectTools.requestBodyMaxBytes | int | `262144` | Maximum request body, bounding argument egress |
 | projectTools.responseMaxBytes | int | `262144` | Streamed read cap, counted in decoded bytes |
-| projectTools.restMaxRoutes | int | `30` | Routes a single REST tool may declare |
+| projectTools.restMaxRoutes | int | `100` | Routes a single REST tool may declare (a bound on the row; functions load on demand, so it does not bound what a loop carries) |
 | projectTools.resultMaxChars | int | `32000` | Result text handed to the model, in characters |
 | projectTools.rowTimeBudgetSeconds | int | `360` | Each row's carve-out of its subtask's tool wall clock; a row that exhausts it fails rather than answering without its tools |
 | projectTools.schemaMaxBytes | int | `16384` | Maximum serialized size of one function's parameter schema |
 | projectTools.schemaMaxDepth | int | `5` | Maximum nesting depth of one function's parameter schema |
+| projectTools.taskEagerLoadMaxFunctions | int | `80` | A task call carries every MCP/REST function up to this many; above it it loads them on demand, a model round trip per document |
 | pull | object | `{"fetchBackoffBaseSeconds":2,"fetchBackoffCapSeconds":30,"fetchMaxBytes":33554432,"fetchTimeoutSeconds":60,"maxFetchRetries":10,"maxInputsPerAgent":10,"phaseTimeBudgetSeconds":900,"testFetchMaxBytes":4194304,"toolCallArgumentsMaxBytes":16384}` | Pull inputs: the bounds on what a workflow may fetch for itself on each run, and the workers' budget for fetching it. |
 | pull.fetchBackoffBaseSeconds | float | `2` | Workers: first backoff between attempts of one resource's fetch, in seconds, doubling per attempt. |
 | pull.fetchBackoffCapSeconds | float | `30` | Workers: ceiling on that backoff, in seconds. |
@@ -796,8 +854,9 @@ Ragnerock research intelligence platform
 | query | object | `{"assistQueryTimeoutSeconds":30,"metadataCacheTTLSeconds":10}` | Document-query layer (API and worker) |
 | query.assistQueryTimeoutSeconds | int | `30` | Statement timeout (seconds) for the query-assist sub-agent's probe queries |
 | query.metadataCacheTTLSeconds | int | `10` | Seconds the query-layer metadata (annotation schemas, agents, datasets) is cached per project in-process; 0 disables |
-| queue | object | `{"accountPurgeQueueName":"account-purge","auditExportQueueName":"audit-export-runs","auditQueueName":"ragnerock-audit","callbackQueueName":"ragnerock-callbacks","ingestRunsQueueName":"ingest-runs","queuePoolSize":100,"runQueueName":"ragnerock-document-jobs","schedulerQueueName":"scheduled-jobs","subtaskQueueName":"ragnerock-subtask-jobs"}` | Queue names every service publishes to. Background work is queued in the app database and delivered by queue-service (`queueService`). |
+| queue | object | `{"accountPurgeQueueName":"account-purge","auditBundleQueueName":"audit-bundle-steps","auditExportQueueName":"audit-export-runs","auditQueueName":"ragnerock-audit","callbackQueueName":"ragnerock-callbacks","ingestRunsQueueName":"ingest-runs","queuePoolSize":100,"runQueueName":"ragnerock-document-jobs","schedulerQueueName":"scheduled-jobs","subtaskQueueName":"ragnerock-subtask-jobs"}` | Queue names every service publishes to. Background work is queued in the app database and delivered by queue-service (`queueService`). |
 | queue.accountPurgeQueueName | string | `"account-purge"` | Queue account purge steps run on: the purge tick and each step publish the next step of a closed account's purge to the worker here |
+| queue.auditBundleQueueName | string | `"audit-bundle-steps"` | Queue support-bundle build steps run on: the API publishes the first step to the audit-service, and the audit-service each later one |
 | queue.auditExportQueueName | string | `"audit-export-runs"` | Queue the audit-service enqueues its own /audit/export-run tasks onto |
 | queue.ingestRunsQueueName | string | `"ingest-runs"` | Queue the API sends ingest runs to the data-ingestor on |
 | queue.queuePoolSize | int | `100` | Size of the shared pool of per-account queues. Each account is hashed onto one queue of each kind from the pool; 0 gives every account queues of its own |

@@ -499,6 +499,27 @@ values are not in the chart.
 {{- end -}}
 
 {{/*
+The addresses the platform MCP server needs, refused when it is on without them.
+
+Outside AI tools connect to `api.url` (PUBLIC_API_URL, also the OAuth issuer)
+and sign in on a page at `frontend.url` (FRONTEND_ORIGIN). With either empty
+or relative, the server is on but nobody can reach it, and the settings page
+says only that the deployment doesn't accept connections. Each must be an
+absolute http(s) URL with a host, the same rule the API applies at startup
+(`_is_absolute_origin` in packages/api/src/api/settings.py), which reads the
+scheme in any case, so `HTTPS://` passes here too: the chart is never stricter.
+*/}}
+{{- define "ragnerock.validatePlatformMcp" -}}
+  {{- if .Values.platformMcp.enabled -}}
+    {{- range $name, $value := dict "api.url" .Values.api.url "frontend.url" .Values.frontend.url -}}
+      {{- if not (regexMatch "(?i)^https?://[^/?#]+" (trim (toString $value))) -}}
+        {{- fail (printf "platformMcp.enabled is on, so outside AI tools can connect, and they need the addresses people reach Ragnerock at, but %s is %q. Set api.url (the API, e.g. https://api.example.com) and frontend.url (the app, e.g. https://app.example.com), or set platformMcp.enabled: false." $name (toString $value)) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{/*
 Values earlier releases read that this one does not.
 
 An upgrade keeps the operator's values file, and Helm ignores a key no

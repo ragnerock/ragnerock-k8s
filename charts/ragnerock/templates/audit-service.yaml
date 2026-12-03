@@ -53,6 +53,9 @@ spec:
                 name: {{ include "ragnerock.fullname" . }}-core
             - configMapRef:
                 name: {{ include "ragnerock.fullname" . }}-audit-service
+            # DB_SERVICE_URL: support-bundle traces look pages up there.
+            - configMapRef:
+                name: {{ include "ragnerock.fullname" . }}-db-service
             - configMapRef:
                 name: {{ include "ragnerock.fullname" . }}-queue-postgres
             - configMapRef:

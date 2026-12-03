@@ -175,6 +175,9 @@ queue:
   auditQueueName: "ragnerock-audit"
   # -- Queue the audit-service enqueues its own /audit/export-run tasks onto
   auditExportQueueName: "audit-export-runs"
+  # -- Queue support-bundle build steps run on: the API publishes the first
+  # step to the audit-service, and the audit-service each later one
+  auditBundleQueueName: "audit-bundle-steps"
   # -- Queue the API sends ingest runs to the data-ingestor on
   ingestRunsQueueName: "ingest-runs"
   # -- Queue account purge steps run on: the purge tick and each step publish
@@ -558,6 +561,8 @@ api:
   documentDownloadSpoolMaxBytes: 8388608
   # -- Size (bytes) of each chunk streamed back to the client on a document download
   documentDownloadChunkBytes: 1048576
+  # -- Seconds an audit support bundle's one-time browser download link works
+  auditBundleDownloadLinkSeconds: 60
   # -- Email domains whose users are platform operators: the only users who can
   # migrate and backfill the shared default data DB. The bootstrap admin is
   # `admin@localhost.local`; add the domain your install's operators log in with
@@ -581,6 +586,8 @@ api:
   cellSourcePassageMaxChars: 2000
   # -- Most anchors one request to resolve query cell sources may carry (a 100-row results page with two anchored sources is 200)
   cellSourceResolveMaxAnchors: 200
+  # -- Seconds the security review's model call may run when a CODE task is created or updated. The review is advisory, so past this the save returns without a verdict.
+  codeReviewSaveTimeoutSeconds: 15
   # -- Largest Pydantic source paste a schema import accepts, in characters. Parsing is static (no code runs), but each request parses arbitrary pasted Python
   pydanticSchemaImportMaxChars: 100000
   # -- How long a passing AI-settings validation lets a save of the same settings skip re-testing, in seconds
@@ -634,12 +641,14 @@ api:
   affinity: {}
   # -- Annotations added to this workload's metadata (merged with `global.annotations`; per-service keys take precedence)
   annotations: {}
-  # -- The address browsers and third parties reach the API at. Used for the
-  # frontend's `NEXT_PUBLIC_API_URL` and, as `PUBLIC_API_URL`, for the client
-  # metadata document an authorization server fetches while a user connects an
-  # MCP tool. The chart ships no ingress, so whatever fronts the API must let
-  # `/api/oauth/client-metadata` through unauthenticated for that path to work;
-  # leave this empty and sign-ins register a client dynamically instead
+  # -- The address browsers and third parties reach the API at, an absolute
+  # http(s) origin such as https://api.example.com. Used for the frontend's
+  # `NEXT_PUBLIC_API_URL` and, as `PUBLIC_API_URL`, for the address outside AI
+  # tools connect to (the Ragnerock MCP server and its sign-in issuer) and the
+  # client metadata document an authorization server fetches while a user
+  # connects an MCP tool. The chart ships no ingress, so whatever fronts the API
+  # must route `/api/mcp`, `/.well-known/*` and `/api/oauth/*` to it. Required
+  # while `platformMcp.enabled` is on
   url: ""
   # -- Optional horizontal pod autoscaler. Requires CPU/memory requests to be
   # set under `resources` for the targeted metrics to work. When enabled,
@@ -897,6 +906,10 @@ frontend:
   service:
     type: ClusterIP
     port: 3000
+  # -- The address people reach the app at, an absolute http(s) origin such as
+  # https://app.example.com. Becomes `FRONTEND_ORIGIN`: sign-in redirects and
+  # the page where outside AI tools ask to connect (`/oauth/authorize`) live
+  # here. Required while `platformMcp.enabled` is on
   url: ""
   # -- Deployment resoruce contraints (i.e. requests/limits)
   resources: {}
@@ -1208,6 +1221,10 @@ limits:
   annotationWriteBatchMaxBytes: 16000000
   # -- Most annotations one batch-write request to db-service carries; larger writes are paged. Must stay under db-service's own batch limit (10,000)
   annotationWriteBatchMaxItems: 1000
+  # -- Most bytes one batch-write request to db-service carries for chunks, pages, images, sheets and tool-call records; larger writes are paged. Kept well under Cloud Run's 32 MiB request limit
+  dbWriteBatchMaxBytes: 16000000
+  # -- Most items one batch-write request to db-service carries for chunks, pages, images, sheets and tool-call records; larger writes are paged. Must stay at or below db-service's own batch limit (BATCH_LIMIT, 10,000)
+  dbWriteBatchMaxItems: 1000
   # -- Functions one workflow node may require its agent to call before it answers. Each can cost a forced model call per target, so the cap bounds that cost
   requiredFunctionsPerNode: 3
   # -- Most inbox notifications one notification output may create per subtask. The rest collapse into a single summary per recipient, so a row-scoped source over a large sheet cannot flood anyone's inbox
@@ -1525,6 +1542,11 @@ memory:
 
 # -- Agent message board: the ops switch (independent of memory.toolsEnabled),
 # the message body cap, and the bounds on the inbox listing and the write budget.
+# -- The memory wiki (memory-wiki.md): a project's versioned markdown memory, seeded into harness sessions.
+memoryWiki:
+  # -- Turn on the memory wiki: the Wiki tab, seeding harness sessions with it, and saving their notes to it. False keeps what it holds.
+  enabled: true
+
 messageBoard:
   # -- Expose the message board's tools to agents in projects that switch it on.
   enabled: true
@@ -1575,10 +1597,11 @@ skills:
 # Codex, Antigravity) using the workspace as them, through one account-wide
 # MCP server.
 platformMcp:
-  # -- Serve the platform MCP server. Off by default: turn it on when this
-  # install is ready for outside agents to act in its workspaces. When false
-  # the route answers 404
-  enabled: false
+  # -- Serve the platform MCP server. On by default, so people can connect their
+  # own AI tools; each workspace's administrators can still turn it off. Needs
+  # `api.url` and `frontend.url`, each an absolute http(s) origin, or the chart
+  # refuses to render. When false the route answers 404
+  enabled: true
   # -- Let hosts sign in with OAuth (Claude Cowork and Desktop accept nothing else). Needs `api.url`, the issuer
   oauthEnabled: true
   # -- Wait budget, in seconds, for a waiting tool's call that omits `wait_seconds`. Under the TypeScript MCP SDK's absolute 60 s request timeout
@@ -1595,18 +1618,139 @@ platformMcp:
   maxBodyBytes: 4194304
   # -- Serialized tool-result cap, in bytes; also the result-size hint published to hosts
   resultMaxBytes: 98304
+  # -- View data, in bytes, a tool result carries for a client that renders
+  # views; over it the view falls back to the result's text
+  viewMetaMaxBytes: 65536
+  # -- Serialized result cap, in bytes, for tools only a view calls (page
+  # images, result pages)
+  appResultMaxBytes: 524288
+  # -- Path, inside the API image, of the app HTML that views render;
+  # missing, the server offers no views
+  appsBundlePath: /app/mcp-apps/index.html
   # -- Tool calls one person may make per minute
   rateLimitPerMinute: 120
+  # -- Calls a view may make for one person per minute
+  viewRateLimitPerMinute: 600
   # -- validate_manifest and apply_manifest calls one person may make per minute; a dry run executes every importer
   manifestRateLimitPerMinute: 20
   # -- The `limit` ceiling of every list tool
   listMaxItems: 200
   # -- The `limit` ceiling of the query tool; the result size cap usually binds first
   queryMaxRows: 1000
+  # -- The `limit` ceiling of a view's own query (more rows, an edited query)
+  viewQueryMaxRows: 5000
+  # -- Notebooks an outside AI tool may create for one person in one project
+  # per hour; past it, work runs but is not saved
+  notebooksPerHour: 20
+  # -- The most entities a memory graph view or show_memory_graph holds, for every bound
+  graphMaxNodes: 300
+  # -- How long one API pod reuses a project's whole memory graph for a memory
+  # graph view's own reads (its first load, expands and refocuses); access is
+  # checked on every read and show_memory_graph always reads afresh. 0
+  # assembles the graph on every read
+  graphCacheSeconds: 60
   # -- The most pages one read_document call returns
   readMaxPages: 10
   # -- The most run specs one run_agent call takes; each spec is a run
   maxRunsPerCall: 100
+  # -- The most plots one run_code result shows the model as images; every
+  # plot stays in the notebook
+  codeMaxImages: 2
+  # -- The longest side, in pixels, of each plot a run_code result shows the model
+  codeImageMaxPx: 1024
+  # -- How long one API pod reuses a project's get_project_briefing (its tables,
+  # memory catalog and skills); access is checked on every call. 0 builds it on
+  # every call
+  briefingCacheSeconds: 60
+  # -- How long an AI tool on the 2026-07-28 MCP revision may treat the tool
+  # lists, resource lists, resource reads and server/discover answers of the
+  # platform and endpoint MCP servers as fresh (their ttlMs). 0 marks every
+  # list stale at once
+  listTtlSeconds: 300
+  # -- How long a confirmation asked for in an AI tool's own form (the
+  # person-only actions, on the 2026-07-28 MCP revision) stays answerable. A
+  # person who answers later is asked again
+  requestStateTtlSeconds: 600
+  # -- How long the person token a result gives a Ragnerock view holds. The
+  # view echoes it to take a person-only action (keep, decide, confirm), once
+  # each; a view left open longer asks the person to refresh it
+  personTokenTtlSeconds: 3600
+  # -- The most citations one save_report checks. Each resolves a passage, a
+  # dataframe row, a cell or an artifact, so this bounds the reads one report
+  # makes
+  reportMaxCitations: 200
+  # -- The most messages, and the most subagents waiting on a reply, one
+  # check_inbox returns to an outside AI tool. The messages it returns are
+  # marked read; the rest stay unread for its next call
+  inboxMaxItems: 50
+  # -- The least similarity, 0.5 to 1, the words a citation quotes may have
+  # to the passage it cites and still match (save_report, remember,
+  # post_message). Below it a report's citation is misquoted and the other
+  # two are refused; 1 asks for the words exactly
+  quoteMinSimilarity: 0.9
+  # -- Tool calls one hook key may report to /api/mcp/hooks/events, and Stop
+  # checks it may ask /api/mcp/hooks/stop, per minute each. An AI tool's host
+  # reports every tool call its agent makes; past this the route answers 429,
+  # which the host ignores. At least 1
+  hookEventsPerMinute: 600
+  # -- What one tool call an AI tool's host reports through its hooks stores,
+  # in bytes: its session, the tool's name and digests. The tool's input and
+  # output are digested as they arrive and never stored; this caps the host's
+  # own strings, which are cut to fit and flagged. At least 1024
+  hookEventMaxBytes: 8192
+  # -- The longest free-text argument the access ledger keeps whole on a tool
+  # call's audit event; longer text is cut and flagged. Ids and SQL are kept
+  # as given. At least 64
+  auditArgumentMaxChars: 2000
+  # -- How often, at most, a connected agent's last-seen time is written; the
+  # API keeps each agent's id in process for as long
+  connectedAgentTouchSeconds: 60
+  # -- How long an outside AI tool's session in a project lasts without a call
+  # before Agent activity ends it as idle; its next call opens a new one. At
+  # least 1
+  sessionIdleMinutes: 30
+  # -- Hours an item of a manual task waits for the outside AI tool that
+  # started its run to submit it, before it expires and fails. Read by the
+  # workers. At least 1
+  workItemDeadlineHours: 24
+  # -- Refused submissions of any kind an item of a manual task takes from the
+  # outside AI tool working it before the item fails; a retry of the call
+  # last refused spends nothing. At least 1
+  workItemMaxAttempts: 5
+  # -- Characters of a manual task's item the outside AI tool working it is
+  # served: the item, the run's inputs and the earlier tasks' records. A
+  # submission's rules check against the same text. At least 1
+  workItemMaxChars: 40000
+  # -- The most items of a manual task one get_work serves the outside AI
+  # tool working them, each with its input. Fewer go out when their inputs
+  # would pass half the result size limit; the rest wait for its next call.
+  # At least 1
+  getWorkMaxItems: 10
+
+# -- Files an agent sends through MCP, on the platform MCP server and on
+# endpoints' MCP servers: a tool issues an upload slot, and the bytes come to
+# `/api/mcp/uploads/` separately.
+mcpUploads:
+  # -- The most one file may be, in bytes. The effective limit is the lower of
+  # this and the account's upload limit (and an endpoint's own). At least 1
+  maxBytes: 33554432
+  # -- How long an upload slot and its token hold. At least 1200, because
+  # Claude needs an upload URL to stay valid for 20 minutes
+  ttlSeconds: 3600
+  # -- The most slots one caller may hold, issued and not yet used. At least 1
+  pendingMax: 20
+  # -- The most text the platform server's upload_document takes in the call,
+  # in bytes: content the agent wrote itself. Keep it under
+  # `platformMcp.maxBodyBytes`. At least 1
+  platformTextMaxBytes: 1048576
+  # -- The whole budget, in seconds, for fetching one URL source of the
+  # platform server's upload_document. Its connect timeout and private-address
+  # rule follow `endpoints.mcp`'s URL input settings. More than 0
+  platformUrlFetchSeconds: 60
+  # -- The most a call's files may carry inline (base64 in the call itself)
+  # through the platform server's files extension, in bytes. Its base64 must
+  # fit `platformMcp.maxBodyBytes`. Zero or more
+  platformInlineMaxBytes: 1048576
 
 # -- Run time and item limits. A run that goes on longer than its project's limit is
 # stopped by the run reconciler, within about one sweep interval
@@ -1907,16 +2051,27 @@ projectTools:
   # which http:// is accepted. Empty means public HTTPS only. Name hosts rather
   # than ranges: every service on an allowlisted host becomes reachable.
   privateEgressAllowlist: ""
-  # -- MCP + REST tools a single project may define
-  maxUserToolsPerProject: 25
-  # -- Tools a single task may select
-  maxPerTask: 10
-  # -- Expanded tool functions one consumer may carry (the notebook, or one task)
-  maxFunctionsPerTask: 80
-  # -- Routes a single REST tool may declare
-  restMaxRoutes: 30
-  # -- Discovered functions kept per MCP server
-  mcpMaxFunctions: 30
+  # -- Conversations carry every MCP/REST function up to this many;
+  # above it they load functions on demand through load_tools
+  eagerLoadMaxFunctions: 20
+  # -- A task call carries every MCP/REST function up to this many; above it
+  # it loads them on demand, a model round trip per document
+  taskEagerLoadMaxFunctions: 80
+  # -- The most on-demand functions one loop may have loaded at once
+  maxLoadedFunctions: 64
+  # -- load_tools calls allowed in one loop invocation
+  loadMaxCalls: 5
+  # -- Budget in characters for the load_tools catalog; over it the catalog
+  # collapses largest tool first
+  catalogMaxChars: 24000
+  # -- The longest function summary or tool description the catalog shows
+  catalogEntryMaxChars: 200
+  # -- Routes a single REST tool may declare (a bound on the row; functions
+  # load on demand, so it does not bound what a loop carries)
+  restMaxRoutes: 100
+  # -- Discovered functions kept per MCP server (a bound on the stored
+  # discovery snapshot)
+  mcpMaxFunctions: 200
   # -- Request headers configurable on one tool
   maxHeaders: 20
   # -- Maximum header value length in characters (a JWT fits)
@@ -1953,6 +2108,9 @@ projectTools:
   connectTimeoutSeconds: 5
   # -- Timeout for an MCP tools/list call at save or refresh
   discoveryTimeoutSeconds: 20
+  # -- Streamed read cap for one page of an MCP tools/list, in decoded bytes;
+  # above the response cap, since a listing holds every tool's schemas
+  discoveryMaxBytes: 1048576
   # -- Streamed read cap, counted in decoded bytes
   responseMaxBytes: 262144
   # -- Allow an MCP tool to sign in to its server with OAuth. Set to false to
@@ -2012,14 +2170,30 @@ projectTools:
   connectorsEnabled: ""
   connectors:
     # -- The OAuth apps this deployment registered for the built-in connectors
-    # that have no dynamic registration (GitHub, Asana, Slack), as JSON keyed
-    # by connector: {"github": {"client_id": "...", "client_secret": "...",
-    # "install_url": "https://github.com/apps/<slug>/installations/new"}}.
-    # Every tenant shares these apps, so only the API, worker, and
-    # subtask-worker load them. Empty leaves those connectors unconfigured
+    # that have no dynamic registration (Asana, Slack), as JSON keyed by
+    # connector: {"slack": {"client_id": "...", "client_secret": "..."}}. Not
+    # GitHub: the deployment's GitHub App is `githubApp`, and a "github" key
+    # stops the API and workers at startup. Every tenant shares these
+    # apps, so only the API, worker, and subtask-worker load them. Empty
+    # leaves those connectors unconfigured
     clients: ""
     # -- Use a pre-existing secret (must provide key `TOOL_CONNECTOR_CLIENTS`) instead of generating one. When set, `clients` is ignored.
     existingSecret: ""
+
+# The deployment's GitHub App (github-app-setup.md §4), which organizations
+# install to give agents their repositories, and which the GitHub connector
+# signs in with. Register it on GitHub first (§5). Set its slug, client id and
+# client secret together, or none for no GitHub App.
+githubApp:
+  # -- The app's URL name, from github.com/apps/<slug>
+  slug: ""
+  # -- The app's OAuth client id
+  clientId: ""
+  # -- The app's client secret. Every tenant shares it, so only the API, worker,
+  # and subtask-worker load it
+  clientSecret: ""
+  # -- Use a pre-existing secret (must provide key `GITHUB_APP_CLIENT_SECRET`) instead of generating one. When set, `clientSecret` is ignored.
+  existingSecret: ""
 
 # -- The loop registry: one row per live model loop, which is what the
 # activity view reads to say how many agents are running and what they are
@@ -2461,6 +2635,29 @@ audit:
   imageMaxBytes: 716800 # 700 * 1024
   # -- Byte ceiling on the audit emitter's in-memory image queue
   imageQueueMaxBytes: 33554432 # 32 * 1024 * 1024
+  # -- Support bundles (docs/design-docs/audit-support-bundles.md): an admin's
+  # one-off zip of the audit log for a range. Read by the API and audit-service
+  bundles:
+    # -- Longest range one bundle may cover, in days
+    maxRangeDays: 60
+    # -- Cap on a bundle's size in bytes; past it the bundle fails
+    maxBytes: 5368709120 # 5 * 1024 ** 3
+    # -- Most runs one bundle traces; the manifest counts the runs left out
+    maxTraces: 10000
+    # -- Uncompressed bytes per staged part
+    partMaxBytes: 134217728 # 128 * 1024 ** 2
+    # -- Time budget of one build step, in seconds. Lowered to half the queue's dispatch deadline if set higher
+    stepSeconds: 600
+    # -- Traces built at once, so a warehouse-backed data DB isn't flooded
+    traceConcurrency: 8
+    # -- Attempts one build step may use before the bundle fails
+    maxAttempts: 3
+    # -- How long a running build step belongs to its delivery. Raised above the queue's dispatch deadline if set lower
+    runningLeaseMinutes: 45
+    # -- Days a finished bundle's zip is kept
+    retentionDays: 7
+    # -- How far back, in days, the bundle list looks
+    listDays: 30
 
 # -- Live log tail (docs/design-docs/live-logs.md). Services ship their log
 # records to audit-service, which buffers them for the Live Logs admin view.
@@ -2591,8 +2788,12 @@ auditService:
     capacityRetryAfterSeconds: 2
   # -- Months of partitions `/audit/maintain` keeps ahead of ingest on each daily run
   partitionPrecreateMonths: 3
+  dbService:
+    # -- Connections the audit-service's db-service client may hold, for support-bundle trace building
+    maxConnections: 20
   export:
-    # -- Ingest-lag settle time before an export window is declared complete
+    # -- Ingest-lag settle time before an export window is declared complete.
+    # Also the latest a support bundle's range may end, so the API reads it too
     watermarkMinutes: 15
     # -- Bounded catch-up horizon the export scan considers for missing windows
     scanLookbackHours: 26

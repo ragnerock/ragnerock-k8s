@@ -138,6 +138,11 @@ spec:
             - secretRef:
                 name: {{ include "ragnerock.secretName" (dict "context" . "suffix" "tool-connectors" "existingSecret" .Values.projectTools.connectors.existingSecret) }}
 {{- end }}
+{{- if or .Values.githubApp.clientSecret .Values.githubApp.existingSecret }}
+            # The deployment's GitHub App's client secret, likewise.
+            - secretRef:
+                name: {{ include "ragnerock.secretName" (dict "context" . "suffix" "github-app" "existingSecret" .Values.githubApp.existingSecret) }}
+{{- end }}
           env:
             {{- include "ragnerock.otelEnv" (dict "context" . "service" "api") | nindent 12 }}
             # Alert webhooks' signing secrets are derived from the endpoint
@@ -154,6 +159,11 @@ spec:
               value: {{ .Values.projectTools.connectorsDisabled | quote }}
             - name: TOOL_CONNECTORS_ENABLED
               value: {{ .Values.projectTools.connectorsEnabled | quote }}
+            # The deployment's GitHub App (github-app-setup.md §4).
+            - name: GITHUB_APP_SLUG
+              value: {{ .Values.githubApp.slug | quote }}
+            - name: GITHUB_APP_CLIENT_ID
+              value: {{ .Values.githubApp.clientId | quote }}
 {{- with .Values.api.extraEnv }}
             {{- toYaml . | nindent 12 }}
 {{- end }}

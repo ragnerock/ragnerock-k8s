@@ -4,3 +4,9 @@
 auth:
   secretKey: ci-render-only-secret-key
   accessKey: ci-render-only-access-key
+# The platform MCP server is on by default and needs both public addresses
+# (`ragnerock.validatePlatformMcp`); throwaway ones, for rendering only.
+api:
+  url: https://api.ci-render.invalid
+frontend:
+  url: https://app.ci-render.invalid
