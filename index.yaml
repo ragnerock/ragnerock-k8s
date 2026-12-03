@@ -2,6 +2,16 @@ apiVersion: v1
 entries:
   ragnerock:
   - apiVersion: v2
+    appVersion: v2026.11.30
+    created: "2026-12-03T18:45:45.493725542Z"
+    description: Ragnerock research intelligence platform
+    digest: c85d9d7b8475703bd6af773771458382c6f6d89e7b9e4ff4efa4c5efc5231726
+    name: ragnerock
+    type: application
+    urls:
+    - https://github.com/ragnerock/ragnerock-k8s/releases/download/ragnerock-1.10.0/ragnerock-1.10.0.tgz
+    version: 1.10.0
+  - apiVersion: v2
     appVersion: v2026.11.18
     created: "2026-11-19T17:17:28.869165728Z"
     description: Ragnerock research intelligence platform
@@ -311,4 +321,4 @@ entries:
     urls:
     - https://github.com/ragnerock/ragnerock-k8s/releases/download/ragnerock-0.1.0/ragnerock-0.1.0.tgz
     version: 0.1.0
-generated: "2026-11-19T17:17:28.869319132Z"
+generated: "2026-12-03T18:45:45.493926871Z"
