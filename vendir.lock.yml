@@ -2,34 +2,34 @@ apiVersion: vendir.k14s.io/v1alpha1
 directories:
 - contents:
   - git:
-      commitTitle: Add frontend widget (#574)
-      sha: c498e4301aba6276c8cf7cfdd926597a65400b39
+      commitTitle: 'MAINT: Bump Helm chart version (#571)'
+      sha: 535837f99b0a158a3187e0948f8f3096b7a1cc4f
       tags:
-      - v2026.12.03-2
+      - v2026.12.03-2-1-g535837f9
     path: .
   path: charts
 - contents:
   - git:
-      commitTitle: Add frontend widget (#574)
-      sha: c498e4301aba6276c8cf7cfdd926597a65400b39
+      commitTitle: 'MAINT: Bump Helm chart version (#571)'
+      sha: 535837f99b0a158a3187e0948f8f3096b7a1cc4f
       tags:
-      - v2026.12.03-2
+      - v2026.12.03-2-1-g535837f9
     path: .
   path: scripts
 - contents:
   - git:
-      commitTitle: Add frontend widget (#574)
-      sha: c498e4301aba6276c8cf7cfdd926597a65400b39
+      commitTitle: 'MAINT: Bump Helm chart version (#571)'
+      sha: 535837f99b0a158a3187e0948f8f3096b7a1cc4f
       tags:
-      - v2026.12.03-2
+      - v2026.12.03-2-1-g535837f9
     path: .
   path: .github/workflows
 - contents:
   - git:
-      commitTitle: Add frontend widget (#574)
-      sha: c498e4301aba6276c8cf7cfdd926597a65400b39
+      commitTitle: 'MAINT: Bump Helm chart version (#571)'
+      sha: 535837f99b0a158a3187e0948f8f3096b7a1cc4f
       tags:
-      - v2026.12.03-2
+      - v2026.12.03-2-1-g535837f9
     path: .
   path: .vendir-staging/root
 kind: LockConfig

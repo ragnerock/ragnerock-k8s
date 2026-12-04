@@ -1,6 +1,6 @@
 # ragnerock
 
-![Version: 1.10.0](https://img.shields.io/badge/Version-1.10.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v2026.11.30](https://img.shields.io/badge/AppVersion-v2026.11.30-informational?style=flat-square)
+![Version: 1.11.0](https://img.shields.io/badge/Version-1.11.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v2026.12.03](https://img.shields.io/badge/AppVersion-v2026.12.03-informational?style=flat-square)
 
 Ragnerock research intelligence platform
 
