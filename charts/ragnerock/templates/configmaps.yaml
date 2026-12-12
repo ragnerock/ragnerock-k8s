@@ -95,6 +95,7 @@ data:
   TABLE_FACTS_MAX_OUTPUT_TOKENS: "{{ include "ragnerock.number" .Values.memory.tableFactsMaxOutputTokens }}"
   TABLE_FACTS_SUBTASK_PAGES: "{{ include "ragnerock.number" .Values.memory.tableFactsSubtaskPages }}"
   TABLE_FACTS_PAGE_FRACTION: "{{ include "ragnerock.number" .Values.memory.tableFactsPageFraction }}"
+  ANNOTATION_PROMPT_MAX_PAGES: "{{ include "ragnerock.number" .Values.limits.annotationPromptMaxPages }}"
   MESSAGE_BOARD_ENABLED: "{{ .Values.messageBoard.enabled }}"
   MEMORY_WIKI_ENABLED: "{{ .Values.memoryWiki.enabled }}"
   MESSAGE_BOARD_MAX_BODY_CHARS: "{{ include "ragnerock.number" .Values.messageBoard.maxBodyChars }}"
@@ -181,6 +182,12 @@ data:
   SEARCH_RERANK_PROJECT_DEFAULT: "{{ .Values.runs.searchRerankProjectDefault }}"
   CHUNK_CONTEXT_ENABLED: "{{ .Values.runs.chunkContextEnabled }}"
   CHUNK_CONTEXT_PROJECT_DEFAULT: "{{ .Values.runs.chunkContextProjectDefault }}"
+  PAGE_IMAGE_ESTIMATED_TOKENS: "{{ include "ragnerock.number" .Values.runs.pageImageEstimatedTokens }}"
+  PAGE_IMAGE_MAX_BYTES: "{{ include "ragnerock.number" .Values.runs.pageImageMaxBytes }}"
+  DERIVED_VIEW_NEIGHBORS_MAX_CHARS: "{{ include "ragnerock.number" .Values.runs.derivedViewNeighborsMaxChars }}"
+  DERIVED_VIEW_NEIGHBORS_MAX_UNITS: "{{ include "ragnerock.number" .Values.runs.derivedViewNeighborsMaxUnits }}"
+  PAGE_IMAGE_MIN_LONG_EDGE_PX: "{{ include "ragnerock.number" .Values.runs.pageImageMinLongEdgePx }}"
+  PAGE_IMAGE_MAX_LONG_EDGE_PX: "{{ include "ragnerock.number" .Values.runs.pageImageMaxLongEdgePx }}"
   # Per-file upload limits (docs/features/upload-limits): the API checks
   # uploads and endpoint submissions, the worker checks archive entries and
   # every document before parsing, and the ingestor caps S3 downloads.
@@ -463,6 +470,9 @@ data:
   PAGE_PREVIEW_CACHE_SECONDS: "{{ include "ragnerock.number" .Values.api.pagePreviewCacheSeconds }}"
   CELL_SOURCE_PASSAGE_MAX_CHARS: "{{ include "ragnerock.number" .Values.api.cellSourcePassageMaxChars }}"
   CELL_SOURCE_RESOLVE_MAX_ANCHORS: "{{ include "ragnerock.number" .Values.api.cellSourceResolveMaxAnchors }}"
+  TOOL_MATCH_MAX_CALLS: "{{ include "ragnerock.number" .Values.api.toolMatchMaxCalls }}"
+  TOOL_MATCH_MAX_CHARS: "{{ include "ragnerock.number" .Values.api.toolMatchMaxChars }}"
+  TOOL_MATCH_SNIPPET_CHARS: "{{ include "ragnerock.number" .Values.api.toolMatchSnippetChars }}"
   CODE_REVIEW_SAVE_TIMEOUT_SECONDS: "{{ include "ragnerock.number" .Values.api.codeReviewSaveTimeoutSeconds }}"
   # Static parsing only, but a schema import parses arbitrary pasted Python,
   # so the paste size is bounded (the rate is, in the rate-limits ConfigMap).
@@ -480,6 +490,8 @@ data:
   EMBEDDING_DOCUMENT_TEST_MAX_ITEMS: "{{ include "ragnerock.number" .Values.api.embeddingDocumentTestMaxItems }}"
   EMBEDDING_DOCUMENT_TEST_MAX_ITEMS_ENTIRE: "{{ include "ragnerock.number" .Values.api.embeddingDocumentTestMaxItemsEntire }}"
   EMBEDDING_DOCUMENT_TEST_PAGE_SIZE: "{{ include "ragnerock.number" .Values.api.embeddingDocumentTestPageSize }}"
+  # Longest item text a condition test may send to the decision model.
+  CONDITION_TEST_SAMPLE_TEXT_MAX_CHARS: "{{ include "ragnerock.number" .Values.api.conditionTestSampleTextMaxChars }}"
   # Page size when trying rules on a multi-annotation task's stored result
   # gathers the item's other results back into its whole output.
   RULES_TEST_SIBLINGS_PAGE_SIZE: "{{ include "ragnerock.number" .Values.api.rulesTestSiblingsPageSize }}"
@@ -768,6 +780,10 @@ data:
   BLOCKING_THREADPOOL_SIZE: "{{ include "ragnerock.number" .Values.parserService.blockingThreadpoolSize }}"
   MAX_CONCURRENT_PARSES: "{{ include "ragnerock.number" .Values.parserService.maxConcurrentParses }}"
   PARSE_DEADLINE_SECONDS: "{{ include "ragnerock.number" .Values.parserService.parseDeadlineSeconds }}"
+  RENDER_SLOTS: "{{ include "ragnerock.number" .Values.parserService.renderSlots }}"
+  RENDER_MAX_PAGES_PER_REQUEST: "{{ include "ragnerock.number" .Values.parserService.renderMaxPagesPerRequest }}"
+  RENDER_DEADLINE_SECONDS: "{{ include "ragnerock.number" .Values.parserService.renderDeadlineSeconds }}"
+  RENDER_MAX_LONG_EDGE_PX: "{{ include "ragnerock.number" .Values.parserService.renderMaxLongEdgePx }}"
 ---
 # How the workers and the API reach parser-service. The chart runs no service
 # auth; the pods are protected by network isolation.
@@ -1319,6 +1335,7 @@ metadata:
     {{- include "ragnerock.labels" . | nindent 4 }}
 data:
   CAPACITY_WAIT_SECONDS: "{{ include "ragnerock.number" .Values.workers.capacityWaitSeconds }}"
+  PRIORITY_RESERVED_SHARE: "{{ include "ragnerock.number" .Values.workers.priorityReservedShare }}"
   MAX_CONCURRENT_RUN_ADVANCES: "{{ include "ragnerock.number" .Values.workers.maxConcurrentRunAdvances }}"
   MAX_CHUNK_TOKENS: "{{ include "ragnerock.number" .Values.workers.maxChunkTokens }}"
   MIN_CHUNK_TOKENS: "{{ include "ragnerock.number" .Values.workers.minChunkTokens }}"

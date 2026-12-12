@@ -586,6 +586,12 @@ api:
   cellSourcePassageMaxChars: 2000
   # -- Most anchors one request to resolve query cell sources may carry (a 100-row results page with two anchored sources is 200)
   cellSourceResolveMaxAnchors: 200
+  # -- Newest tool calls of a record searched for where a value came from (at most 200)
+  toolMatchMaxCalls: 50
+  # -- Characters of each tool call's text searched for where a value came from
+  toolMatchMaxChars: 40000
+  # -- Characters of a tool call's text a source card is sent around the value
+  toolMatchSnippetChars: 300
   # -- Seconds the security review's model call may run when a CODE task is created or updated. The review is advisory, so past this the save returns without a verdict.
   codeReviewSaveTimeoutSeconds: 15
   # -- Largest Pydantic source paste a schema import accepts, in characters. Parsing is static (no code runs), but each request parses arbitrary pasted Python
@@ -606,6 +612,8 @@ api:
   embeddingDocumentTestMaxItemsEntire: 5000
   # -- Chunks or rows read from the data store per request while loading a document for an embedding document test
   embeddingDocumentTestPageSize: 500
+  # -- Longest item text a condition test may send, in characters. A decision question sends the text to the decision model, one paid call per question
+  conditionTestSampleTextMaxChars: 200000
   # -- Results read per page when trying rules on one stored result of a multi-annotation task gathers its other results
   rulesTestSiblingsPageSize: 500
   # -- Characters of a failing input's text shown when an embedding document test is asked for excerpts
@@ -1142,6 +1150,14 @@ parserService:
   maxConcurrentParses: 12
   # -- How long loading and parsing one document may take, in seconds. Must exceed `llm.mistral.retry.maxElapsedMS`
   parseDeadlineSeconds: 1200
+  # -- Page renders each pod draws at once for page-image derived views, on admission slots apart from the parses'; the rest are turned away with a retryable 503
+  renderSlots: 4
+  # -- The most pages one render request may ask a pod to draw
+  renderMaxPagesPerRequest: 50
+  # -- How long loading a PDF and drawing one request's pages may take, in seconds
+  renderDeadlineSeconds: 120
+  # -- The largest longer side, in pixels, a page is drawn at, whatever a request asks
+  renderMaxLongEdgePx: 4096
   # -- Slack the workers add to `parseDeadlineSeconds` when waiting on a parse
   clientTimeoutMarginSeconds: 60
   # -- How long a worker keeps retrying to open a parse while parser-service is busy or restarting, in seconds
@@ -1221,6 +1237,8 @@ limits:
   annotationWriteBatchMaxBytes: 16000000
   # -- Most annotations one batch-write request to db-service carries; larger writes are paged. Must stay under db-service's own batch limit (10,000)
   annotationWriteBatchMaxItems: 1000
+  # -- Pages of a text document an LLM task's prompt holds, from the first; a bound on prompt size. Decision golden-set runs read the same pages
+  annotationPromptMaxPages: 100
   # -- Most bytes one batch-write request to db-service carries for chunks, pages, images, sheets and tool-call records; larger writes are paged. Kept well under Cloud Run's 32 MiB request limit
   dbWriteBatchMaxBytes: 16000000
   # -- Most items one batch-write request to db-service carries for chunks, pages, images, sheets and tool-call records; larger writes are paged. Must stay at or below db-service's own batch limit (BATCH_LIMIT, 10,000)
@@ -1773,6 +1791,18 @@ runs:
   chunkContextEnabled: true
   # -- Whether a project that has made no choice has chunk context on.
   chunkContextProjectDefault: true
+  # -- Input tokens the cost estimate counts for one page image in one model call.
+  pageImageEstimatedTokens: 2500
+  # -- The largest encoded page image drawn for a page-image derived view; a larger one fails its item.
+  pageImageMaxBytes: 3500000
+  # -- The most characters one item's neighbors window may hold; farther units are left out above it.
+  derivedViewNeighborsMaxChars: 200000
+  # -- The most pages, paragraphs or rows a neighbors derived view may show on either side of the item.
+  derivedViewNeighborsMaxUnits: 10
+  # -- The smallest longer side, in pixels, a page-image derived view may render at.
+  pageImageMinLongEdgePx: 512
+  # -- The largest longer side, in pixels, a page-image derived view may render at.
+  pageImageMaxLongEdgePx: 1568
   # -- Hours a finished subtask's leftover item checkpoints are kept before
   # the maintenance pass deletes them
   checkpointOrphanGraceHours: 24
@@ -2504,6 +2534,10 @@ workbench:
 workers:
   # -- Seconds a task waits for local capacity before it is deferred
   capacityWaitSeconds: 5.0
+  # -- Share of each run and subtask concurrency gate kept for high-priority
+  # agents' runs, rounded up and never every slot. 0 keeps none: high-priority
+  # runs still have their own queues and the first free slot
+  priorityReservedShare: 0.0
   # -- Retry-After sent with a shed, pool-exhausted, or lost-connection 503; the queue honours
   # it as backoff, so a saturated instance gets a delayed redelivery rather
   # than an immediate one that finds it just as full
