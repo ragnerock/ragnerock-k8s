@@ -1482,8 +1482,8 @@ loop:
   contextEvictionLowWaterTokens: 90000
   # -- Smallest tool-result content (chars) worth stubbing during eviction
   contextEvictionMinChars: 2000
-  # -- Rollout flag: attach sandbox plots to tool results so the model sees them within the producing turn
-  toolResultImages: false
+  # -- Send the images a notebook's MCP and REST tool calls return to the model too (re-encoded PNG, capped). People see them in the notebook either way; off keeps them from the model
+  toolResultImages: true
 
 tools:
   codeToolTimeoutSeconds: 30
@@ -2002,6 +2002,13 @@ webTools:
   fetchRespectRobots: true
   # -- In-flight fetches per process per dialled host, page and robots alike
   fetchMaxConcurrentPerHost: 2
+  # -- Requests a second one process may start to a host, keyed by hostname or
+  # by a ".suffix" that also covers the bare domain (most specific wins; one
+  # key's hosts share its budget). For sites with a fleet-wide limit: SEC allows
+  # 10 a second from one client, so divide that (with headroom) by the API,
+  # worker and subtask-worker replicas, e.g. `{".sec.gov": 0.25}`. Empty:
+  # concurrency is the only per-host bound.
+  fetchHostRateLimits: {}
   # -- Redirect hops followed, each re-validated and re-pinned
   fetchMaxRedirects: 5
   # -- Decoded read cap for HTML, text, and JSON responses
@@ -2033,6 +2040,12 @@ webTools:
   # -- User-Agent the web tools send. Its product token is what robots.txt is
   # matched against, and the URL must resolve to a page describing the bot.
   userAgent: "RagnerockBot/1 (+https://ragnerock.com/bot)"
+  # -- User-Agent sent to particular hosts instead, keyed like
+  # `fetchHostRateLimits`. For sites that require a declared identity: SEC asks
+  # for "Company Name contact@company.com", e.g.
+  # `{".sec.gov": "Acme Research ops@acme.com"}`. Robots rules for those hosts
+  # are matched against that User-Agent's first word.
+  hostUserAgents: {}
   # -- Cap on the agent-visible text carried in a web tool's audit payload
   auditResultMaxChars: 8000
   # -- File every page web_fetch reads as a document in the project's
@@ -2106,6 +2119,24 @@ projectTools:
   maxHeaders: 20
   # -- Maximum header value length in characters (a JWT fits)
   headerValueMaxChars: 4096
+  # -- Named secrets one REST tool may store
+  maxSecrets: 20
+  # -- Fixed query parameters one REST tool sends on every route
+  maxStaticQueryParams: 20
+  # -- How long a REST tool's session token is cached when the tool sets no lifetime
+  sessionTokenTtlSeconds: 300
+  # -- The longest session token lifetime a tool may set
+  sessionTokenTtlMaxSeconds: 3600
+  # -- A cached session token this close to expiry is fetched again rather than sent
+  sessionTokenRefreshSkewSeconds: 15
+  # -- How long one process holds the right to fetch a tool's session token; keep it above callTimeoutMaxSeconds
+  sessionTokenLeaseSeconds: 150
+  # -- How often a process waiting on another's login re-reads the cache
+  sessionTokenWaitPollSeconds: 0.5
+  # -- Bytes of a session request's response read
+  sessionResponseMaxBytes: 65536
+  # -- The longest session token accepted
+  sessionTokenMaxChars: 4096
   # -- Maximum function description length (it rides every prompt)
   descriptionMaxChars: 1024
   # -- Maximum per-parameter description length
@@ -2424,6 +2455,8 @@ rules:
   fuzzyMaxQuoteChars: 2000
   # -- Candidate windows scored per fuzzy quote match
   fuzzyMaxWindows: 50
+  # -- List entries a rule's retry text names, and a rule sending its output to review holds by name; past it, every result of the output goes
+  maxNamedItems: 100
 
 # -- Tabular documents: page sizes for reads and the shape of the table
 # summaries rendered into prompts.

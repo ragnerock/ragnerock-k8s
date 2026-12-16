@@ -130,6 +130,15 @@ data:
   TOOL_MCP_MAX_FUNCTIONS: "{{ include "ragnerock.number" .Values.projectTools.mcpMaxFunctions }}"
   TOOL_MAX_HEADERS: "{{ include "ragnerock.number" .Values.projectTools.maxHeaders }}"
   TOOL_HEADER_VALUE_MAX_CHARS: "{{ include "ragnerock.number" .Values.projectTools.headerValueMaxChars }}"
+  TOOL_MAX_SECRETS: "{{ include "ragnerock.number" .Values.projectTools.maxSecrets }}"
+  TOOL_MAX_STATIC_QUERY_PARAMS: "{{ include "ragnerock.number" .Values.projectTools.maxStaticQueryParams }}"
+  TOOL_SESSION_TOKEN_TTL_SECONDS: "{{ include "ragnerock.number" .Values.projectTools.sessionTokenTtlSeconds }}"
+  TOOL_SESSION_TOKEN_TTL_MAX_SECONDS: "{{ include "ragnerock.number" .Values.projectTools.sessionTokenTtlMaxSeconds }}"
+  TOOL_SESSION_TOKEN_REFRESH_SKEW_SECONDS: "{{ include "ragnerock.number" .Values.projectTools.sessionTokenRefreshSkewSeconds }}"
+  TOOL_SESSION_TOKEN_LEASE_SECONDS: "{{ include "ragnerock.number" .Values.projectTools.sessionTokenLeaseSeconds }}"
+  TOOL_SESSION_TOKEN_WAIT_POLL_SECONDS: "{{ include "ragnerock.number" .Values.projectTools.sessionTokenWaitPollSeconds }}"
+  TOOL_SESSION_RESPONSE_MAX_BYTES: "{{ include "ragnerock.number" .Values.projectTools.sessionResponseMaxBytes }}"
+  TOOL_SESSION_TOKEN_MAX_CHARS: "{{ include "ragnerock.number" .Values.projectTools.sessionTokenMaxChars }}"
   TOOL_DESCRIPTION_MAX_CHARS: "{{ include "ragnerock.number" .Values.projectTools.descriptionMaxChars }}"
   TOOL_PARAM_DESCRIPTION_MAX_CHARS: "{{ include "ragnerock.number" .Values.projectTools.paramDescriptionMaxChars }}"
   TOOL_LONG_DESCRIPTION_MAX_CHARS: "{{ include "ragnerock.number" .Values.projectTools.longDescriptionMaxChars }}"
@@ -300,6 +309,7 @@ data:
   WEB_FETCH_BLOCKLIST: "{{ include "ragnerock.webFetchBlocklist" . }}"
   WEB_FETCH_RESPECT_ROBOTS: "{{ .Values.webTools.fetchRespectRobots }}"
   WEB_FETCH_MAX_CONCURRENT_PER_HOST: "{{ include "ragnerock.number" .Values.webTools.fetchMaxConcurrentPerHost }}"
+  WEB_FETCH_HOST_RATE_LIMITS: {{ .Values.webTools.fetchHostRateLimits | toJson | quote }}
   WEB_FETCH_MAX_REDIRECTS: "{{ include "ragnerock.number" .Values.webTools.fetchMaxRedirects }}"
   WEB_FETCH_MAX_BYTES: "{{ include "ragnerock.number" .Values.webTools.fetchMaxBytes }}"
   WEB_FETCH_PDF_MAX_BYTES: "{{ include "ragnerock.number" .Values.webTools.fetchPdfMaxBytes }}"
@@ -314,6 +324,7 @@ data:
   WEB_TOOL_CACHE_MAX_ENTRIES: "{{ include "ragnerock.number" .Values.webTools.cacheMaxEntries }}"
   WEB_TOOL_CACHE_MAX_BYTES: "{{ include "ragnerock.number" .Values.webTools.cacheMaxBytes }}"
   WEB_TOOL_USER_AGENT: "{{ .Values.webTools.userAgent }}"
+  WEB_TOOL_HOST_USER_AGENTS: {{ .Values.webTools.hostUserAgents | toJson | quote }}
   WEB_TOOL_AUDIT_RESULT_MAX_CHARS: "{{ include "ragnerock.number" .Values.webTools.auditResultMaxChars }}"
   WEB_FETCH_SAVE_PAGES_ENABLED: "{{ .Values.webTools.savePagesEnabled }}"
   WEB_FETCH_SAVE_TIMEOUT_SECONDS: "{{ include "ragnerock.number" .Values.webTools.saveTimeoutSeconds }}"
@@ -362,6 +373,7 @@ data:
   RULES_TERM_MAX_CHARS: "{{ include "ragnerock.number" .Values.rules.termMaxChars }}"
   RULES_FUZZY_MAX_QUOTE_CHARS: "{{ include "ragnerock.number" .Values.rules.fuzzyMaxQuoteChars }}"
   RULES_FUZZY_MAX_WINDOWS: "{{ include "ragnerock.number" .Values.rules.fuzzyMaxWindows }}"
+  RULES_MAX_NAMED_ITEMS: "{{ include "ragnerock.number" .Values.rules.maxNamedItems }}"
   # Live-log buffer trim bounds. Only the API and audit-service write to the
   # buffer, but they read the bounds through core.settings, and every
   # core-running service carries them for settings parity as it does in
