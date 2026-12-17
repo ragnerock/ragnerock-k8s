@@ -2207,8 +2207,14 @@ projectTools:
   maxCallsPerInvocation: 10
   # -- Per-process concurrency semaphore and egress pool size
   maxConcurrentCalls: 20
-  # -- MCP image blocks attached to a notebook tool result
+  # -- Images kept from one tool result, for the model and the notebook
   maxResultImages: 4
+  # -- Tool images one model request of a task carries across its history
+  annotationMaxHistoryImages: 8
+  # -- Save the images a task's model is shown through its tools in each project's "Images from tools" folder, so a value's source card can show them
+  imageSaveEnabled: true
+  # -- Seconds one tool call may spend saving its images
+  imageSaveTimeoutSeconds: 10
   # -- Cap on the result text carried in an external-tool audit payload
   auditResultMaxChars: 8000
   # -- Cap on a stored annotation tool-call result (provenance, not replay)
